@@ -1,0 +1,1194 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Viewer libre + D&D + Monde tuile + Mini-globe maillage</title>
+  <style>
+    :root{
+      --bg:#0f1012;
+      --panel:#15171a;
+      --panel2:#1b1e23;
+      --border:#2a2f36;
+      --text:#f1f2f4;
+      --muted:#a5a9b4;
+      --info:#3b82f6;
+      --accent:#22c55e;
+      --shadow:0 12px 32px rgba(0,0,0,.35);
+      --r:14px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+    .app{display:flex;height:100vh}
+    .side{
+      width:300px;
+      border-right:1px solid var(--border);
+      background:var(--panel);
+      padding:12px;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+    .card{
+      border:1px solid var(--border);
+      border-radius:12px;
+      background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(0,0,0,.18));
+      box-shadow:var(--shadow);
+      overflow:hidden;
+    }
+    .cardHead{
+      padding:10px 12px;
+      border-bottom:1px solid var(--border);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      background:rgba(0,0,0,.20);
+      backdrop-filter: blur(8px);
+    }
+    .title{font-weight:800;font-size:13px;letter-spacing:.2px}
+    .pill{font-size:12px;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:6px 10px;background:rgba(255,255,255,.02);white-space:nowrap}
+    .btn{
+      border:1px solid var(--border);background:var(--panel2);color:var(--text);
+      padding:7px 10px;border-radius:10px;cursor:pointer;font-size:13px;white-space:nowrap;
+    }
+    .btn.info{background:var(--info);border-color:transparent}
+    .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .muted{color:var(--muted)}
+    .list{display:flex;flex-wrap:wrap;gap:8px;padding:10px}
+    .chip{
+      border:1px solid var(--border);
+      background:var(--panel2);
+      color:var(--text);
+      border-radius:999px;
+      padding:6px 10px;
+      font-size:12px;
+      cursor:pointer;
+      user-select:none;
+    }
+    .chip:hover{filter:brightness(1.06)}
+    .chip.on{box-shadow:0 0 0 2px rgba(59,130,246,.22) inset;border-color:rgba(59,130,246,.55)}
+    .hint{padding:10px;font-size:12px;color:var(--muted);line-height:1.35}
+
+    /* ===== Viewer card ===== */
+    .main{flex:1;min-width:0;padding:12px}
+    .viewerCard{
+      height:100%;
+      width:100%;
+      border:1px solid var(--border);
+      border-radius:var(--r);
+      background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(0,0,0,.18));
+      box-shadow:var(--shadow);
+      overflow:hidden;
+      display:flex;
+      flex-direction:column;
+    }
+    .viewerCardHead{
+      padding:10px 12px;
+      border-bottom:1px solid var(--border);
+      display:flex;align-items:center;justify-content:space-between;gap:10px;
+      background:rgba(0,0,0,.20);
+      backdrop-filter: blur(8px)
+    }
+    .viewerCardBody{position:relative;flex:1;min-height:0}
+    .viewerScroll{
+      position:relative;
+      width:100%;
+      height:100%;
+      overflow:auto;
+      padding:14px;
+      overscroll-behavior:contain;
+      touch-action:none;
+    }
+
+    /* world tile stage (single tile shown, but camera has tile coords => infinite tiling) */
+    .tileStage{
+      position:relative;
+      width:6400px;
+      height:4200px;
+      border:1px dashed rgba(255,255,255,.10);
+      border-radius:14px;
+      background:
+        radial-gradient(circle at 1px 1px, rgba(255,255,255,.06) 1px, transparent 0) 0 0 / 24px 24px,
+        rgba(0,0,0,.12);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.03);
+    }
+
+    .item{
+      position:absolute;
+      width:220px;
+      min-height:140px;
+      border:1px solid var(--border);
+      border-radius:14px;
+      background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(0,0,0,.16));
+      box-shadow:0 10px 26px rgba(0,0,0,.32);
+      overflow:hidden;
+      user-select:none;
+      cursor:grab;
+    }
+    .item.dragging{cursor:grabbing}
+    .itemHead{
+      position:sticky;top:0;
+      display:flex;align-items:center;justify-content:space-between;gap:10px;
+      padding:8px 10px;
+      border-bottom:1px solid var(--border);
+      background:rgba(0,0,0,.18);
+      backdrop-filter: blur(6px);
+      font-size:12px;
+    }
+    .badge{font-size:11px;color:var(--muted)}
+    .itemBody{padding:10px;font-size:12px;color:var(--muted);line-height:1.35}
+
+    .centerMarker{
+      position:fixed;
+      left:50%;top:50%;
+      width:18px;height:18px;
+      transform:translate(-50%,-50%);
+      border:1px solid rgba(255,255,255,.22);
+      border-radius:50%;
+      box-shadow:0 0 0 6px rgba(0,0,0,.18);
+      pointer-events:none;
+      z-index:6000;
+      opacity:.85;
+    }
+    .centerMarker:before,.centerMarker:after{
+      content:"";position:absolute;left:50%;top:50%;
+      background:rgba(255,255,255,.35);
+      transform:translate(-50%,-50%);
+    }
+    .centerMarker:before{width:10px;height:1px}
+    .centerMarker:after{width:1px;height:10px}
+
+    #miniGlobe{
+      position:absolute;
+      right:12px;
+      bottom:12px;
+      width:300px;
+      height:200px;
+      border-radius:12px;
+      border:1px solid rgba(255,255,255,.16);
+      background:rgba(10,12,16,.55);
+      box-shadow:0 14px 30px rgba(0,0,0,.35);
+      backdrop-filter: blur(8px);
+      z-index:5500;
+      overflow:hidden;
+      touch-action:none;
+      cursor:grab;
+    }
+    body.panningGlobe #miniGlobe{cursor:grabbing}
+    body.panningViewer .viewerScroll{cursor:grabbing}
+    body.canPan .viewerScroll{cursor:grab}
+
+    .globeOverlay{
+      position:absolute;
+      right:12px;
+      bottom:12px;
+      width:300px;
+      height:200px;
+      pointer-events:none;
+      z-index:5501;
+    }
+    .globeOverlay .tileTag{
+      position:absolute;
+      left:10px;
+      top:10px;
+      font-size:12px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.18);
+      background:rgba(0,0,0,.35);
+      color:rgba(255,255,255,.88);
+      backdrop-filter: blur(8px);
+    }
+
+    .hud{
+      position:absolute;
+      left:12px;
+      bottom:12px;
+      z-index:5501;
+      border:1px solid var(--border);
+      background:rgba(20,22,28,.74);
+      backdrop-filter: blur(10px);
+      border-radius:12px;
+      padding:10px 12px;
+      font-size:12px;
+      color:var(--text);
+      box-shadow:0 14px 30px rgba(0,0,0,.35);
+      pointer-events:none;
+    }
+    .hud .k{color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="side">
+      <div class="card">
+        <div class="cardHead">
+          <div class="title">Mode</div>
+          <span class="pill">Monde tuile · infini (via wrap)</span>
+        </div>
+        <div class="hint">
+          - Pan viewer: clic gauche sur fond + drag (ou trackpad).<br>
+          - Monde tuile: quand tu “passes” un bord, la <b>tuile caméra</b> change (TileX/TileY).<br>
+          - Mini-globe: maillage + slots (points) déplaçables + cadre caméra.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="cardHead">
+          <div class="title">Slots (Target)</div>
+          <div class="row">
+            <button class="btn" id="btnCenterWorld">Centrer tuile</button>
+            <button class="btn info" id="btnAddItem">+ Item</button>
+          </div>
+        </div>
+        <div class="list" id="slotsList"></div>
+        <div class="hint"><span class="muted">Clic slot → centrer dans la tuile courante (global).</span></div>
+      </div>
+
+      <div class="card">
+        <div class="cardHead">
+          <div class="title">Camera</div>
+          <span class="pill" id="posPill">x:0 y:0 · T(0,0)</span>
+        </div>
+        <div class="hint">
+          <div class="row">
+            <label class="pill" style="display:flex;gap:8px;align-items:center;cursor:pointer">
+              <input type="checkbox" id="toggleAutoCenter" checked>
+              Nouvel item au centre
+            </label>
+          </div>
+          <div class="row">
+            <label class="pill" style="display:flex;gap:8px;align-items:center">
+              Zoom
+              <input id="zoomRange" type="range" min="60" max="140" value="100" style="width:140px">
+              <span id="zoomLabel" class="muted">100%</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="viewerCard">
+        <div class="viewerCardHead">
+          <div class="row" style="min-width:0">
+            <div class="title">Viewer</div>
+            <span class="pill">Tile: infini</span>
+          </div>
+          <div class="row">
+            <button class="btn" id="btnResetZoom">Reset zoom</button>
+          </div>
+        </div>
+
+        <div class="viewerCardBody">
+          <div class="viewerScroll" id="viewerScroll">
+            <div class="tileStage" id="tileStage"></div>
+          </div>
+
+          <div id="miniGlobe" aria-label="Mini-globe"></div>
+          <div class="globeOverlay" aria-hidden="true">
+            <div class="tileTag" id="tileTag">Tile (0,0)</div>
+          </div>
+
+          <div class="hud" id="hud">
+            <div><span class="k">Scroll</span> <span id="hudScroll">0,0</span></div>
+            <div><span class="k">TileSize</span> <span id="hudWorld">0×0</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="centerMarker" aria-hidden="true"></div>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/three@0.158.0/build/three.min.js"></script>
+  <script>
+    // ===== Utils
+    const $ = (sel, root=document)=>root.querySelector(sel);
+    const clamp = (n,a,b)=>Math.max(a, Math.min(b,n));
+    const mod = (n,m)=>((n % m) + m) % m;
+    const floorDiv = (n,d)=>Math.floor(n / d);
+    const isOdd = (n)=> (mod(n, 2) === 1);
+    const genId = ()=>"it_"+Math.random().toString(16).slice(2)+"_"+Date.now().toString(16);
+
+    // ===== State
+    const state = {
+      // tile size (1 tuile = stage)
+      tileW: 6400,
+      tileH: 4200,
+
+      // camera tile index => world becomes infinite tiling
+      camTileX: 0,
+      camTileY: 0,
+
+      // items stored in GLOBAL coords (can be negative/very large)
+      items: [], // {id,gx,gy,w,h,title}
+
+      activeId: null,
+
+      drag: { active:false, id:null, dx:0, dy:0 },
+      viewerPan: { active:false, x:0, y:0, sl:0, st:0 },
+
+      zoom: 1.0,
+      placeNewAtCenter: true,
+
+      // globe maps GLOBAL coords -> sphere using modulo position + show tile index text
+      globeMode: "spherical"
+    };
+
+    const viewer = $("#viewerScroll");
+    const stage = $("#tileStage");
+    const miniGlobe = $("#miniGlobe");
+    const slotsList = $("#slotsList");
+    const posPill = $("#posPill");
+    const tileTag = $("#tileTag");
+    const hudScroll = $("#hudScroll");
+    const hudWorld = $("#hudWorld");
+    const zoomRange = $("#zoomRange");
+    const zoomLabel = $("#zoomLabel");
+    const toggleAutoCenter = $("#toggleAutoCenter");
+
+    // ===== Tile layout sizing (one tile)
+    function applyTileSize(){
+      stage.style.width = state.tileW+"px";
+      stage.style.height = state.tileH+"px";
+      hudWorld.textContent = state.tileW+"×"+state.tileH;
+    }
+
+    // ===== Viewer zoom (visual scale only)
+    function applyZoom(){
+      stage.style.transformOrigin = "0 0";
+      stage.style.transform = `scale(${state.zoom})`;
+      zoomLabel.textContent = Math.round(state.zoom*100)+"%";
+      wrapViewerScroll();
+      updateHud();
+      drawMiniMap();
+    }
+
+    // ===== Scroll bounds (layout px)
+    function getScrollBounds(){
+      const maxSL = Math.max(0, viewer.scrollWidth - viewer.clientWidth);
+      const maxST = Math.max(0, viewer.scrollHeight - viewer.clientHeight);
+      return { maxSL, maxST };
+    }
+
+    // ===== Wrap scroll => update camTileX/Y (monde tuile infini)
+    let _wrapGuard = false;
+    function wrapViewerScroll(){
+      if(_wrapGuard) return { wrapped:false, dx:0, dy:0, dTileX:0, dTileY:0 };
+
+      const { maxSL, maxST } = getScrollBounds();
+      const eps = 2;
+
+      let sl = viewer.scrollLeft;
+      let st = viewer.scrollTop;
+
+      let wrapped = false;
+      let dx = 0, dy = 0;
+      let dTileX = 0, dTileY = 0;
+
+      if(maxSL > 0){
+        if(sl <= eps){
+          // left edge -> appear right => camera moved 1 tile LEFT
+          const target = maxSL - eps;
+          dx = target - sl;
+          sl = target;
+          wrapped = true;
+          dTileX -= 1;
+        } else if(sl >= maxSL - eps){
+          // right edge -> appear left => camera moved 1 tile RIGHT
+          const target = eps;
+          dx = target - sl;
+          sl = target;
+          wrapped = true;
+          dTileX += 1;
+        }
+      }
+
+      if(maxST > 0){
+        if(st <= eps){
+          // top -> bottom => camera moved 1 tile UP (negative Y)
+          const target = maxST - eps;
+          dy = target - st;
+          st = target;
+          wrapped = true;
+          dTileY -= 1;
+        } else if(st >= maxST - eps){
+          // bottom -> top => camera moved 1 tile DOWN (positive Y)
+          const target = eps;
+          dy = target - st;
+          st = target;
+          wrapped = true;
+          dTileY += 1;
+        }
+      }
+
+      if(wrapped){
+        _wrapGuard = true;
+        viewer.scrollLeft = sl;
+        viewer.scrollTop  = st;
+        _wrapGuard = false;
+
+        // update camera tile index
+        state.camTileX += dTileX;
+        state.camTileY += dTileY;
+
+        // update overlays
+        tileTag.textContent = `Tile (${state.camTileX},${state.camTileY})`;
+      }
+
+      return { wrapped, dx, dy, dTileX, dTileY };
+    }
+
+    // ===== World (GLOBAL) coordinate mapping
+    function localToGlobal(lx, ly){
+      return {
+        gx: (state.camTileX * state.tileW) + lx,
+        gy: (state.camTileY * state.tileH) + ly
+      };
+    }
+
+    function globalToLocal(gx, gy){
+      // local within the tile [0..tileW), [0..tileH)
+      const lx = mod(gx, state.tileW);
+      const ly = mod(gy, state.tileH);
+      return { lx, ly };
+    }
+
+    function globalTileIndex(gx, gy){
+      // tile index for an arbitrary global point (handles negatives)
+      const tx = floorDiv(gx, state.tileW);
+      const ty = floorDiv(gy, state.tileH);
+      return { tx, ty };
+    }
+
+    // ===== Viewport rect in GLOBAL coords (before zoom)
+    function getViewportLocalRect(){
+      const vw = viewer.clientWidth;
+      const vh = viewer.clientHeight;
+      const sl = viewer.scrollLeft;
+      const st = viewer.scrollTop;
+
+      return {
+        x: sl / state.zoom,
+        y: st / state.zoom,
+        w: vw / state.zoom,
+        h: vh / state.zoom
+      };
+    }
+
+    function getViewportGlobalRect(){
+      const r = getViewportLocalRect();
+      const g0 = localToGlobal(r.x, r.y);
+      return { x: g0.gx, y: g0.gy, w: r.w, h: r.h };
+    }
+
+    function getViewerCenterGlobal(){
+      const r = getViewportLocalRect();
+      const cx = r.x + r.w/2;
+      const cy = r.y + r.h/2;
+      return localToGlobal(cx, cy);
+    }
+
+    function scrollToLocalCenter(lx, ly){
+      const vw = viewer.clientWidth;
+      const vh = viewer.clientHeight;
+
+      let targetSL = (lx * state.zoom) - vw/2;
+      let targetST = (ly * state.zoom) - vh/2;
+
+      const { maxSL, maxST } = getScrollBounds();
+      targetSL = clamp(targetSL, 0, maxSL);
+      targetST = clamp(targetST, 0, maxST);
+
+      viewer.scrollLeft = targetSL;
+      viewer.scrollTop  = targetST;
+
+      wrapViewerScroll();
+      updateHud();
+      drawMiniMap();
+    }
+
+    function scrollToGlobalCenter(gx, gy){
+      // set camera tile so that (gx,gy) is inside current tile
+      const tx = floorDiv(gx, state.tileW);
+      const ty = floorDiv(gy, state.tileH);
+
+      state.camTileX = tx;
+      state.camTileY = ty;
+      tileTag.textContent = `Tile (${state.camTileX},${state.camTileY})`;
+
+      const lx = mod(gx, state.tileW);
+      const ly = mod(gy, state.tileH);
+      scrollToLocalCenter(lx, ly);
+    }
+
+    function centerTile(){
+      scrollToLocalCenter(state.tileW/2, state.tileH/2);
+    }
+
+    // ===== World <-> Globe helpers (use GLOBAL coords; sphere position uses modulo in the tile)
+    function globalToLonLat(gx, gy){
+      // Mapping "surface du globe" avec continuité aux pôles :
+      // - X wrap classique
+      // - Y : réflexion à chaque tuile (comme un dépassement de pôle),
+      //       et demi-tour (π) en longitude quand on est dans une bande réfléchie.
+
+      const tileY = floorDiv(gy, state.tileH);          // peut être négatif
+      const fracY = mod(gy, state.tileH) / Math.max(1, state.tileH); // [0..1)
+
+      const baseX = mod(gx, state.tileW) / Math.max(1, state.tileW); // [0..1)
+
+      let ny = fracY;
+      let nx = baseX;
+
+      if(isOdd(tileY)){
+        // Bande réfléchie : on redescend de l'autre côté du pôle
+        ny = 1 - ny;
+        nx = mod(nx + 0.5, 1); // demi-tour en longitude
+      }
+
+      const lon = (nx * Math.PI * 2) - Math.PI;
+      const lat = (0.5 - ny) * Math.PI;
+      return { lon, lat };
+    }
+
+    function lonLatToGlobal(lon, lat){
+      // Inverse cohérent avec globalToLonLat() :
+      // si la caméra est dans une bande Y réfléchie (camTileY impair),
+      // on applique la réflexion inverse (ny -> 1-ny) et le demi-tour en longitude.
+
+      let nx = (lon + Math.PI) / (Math.PI * 2);
+      let ny = 0.5 - (lat / Math.PI);
+
+      nx = mod(nx, 1);
+      ny = clamp(ny, 0, 1);
+
+      if(isOdd(state.camTileY)){
+        ny = 1 - ny;
+        nx = mod(nx + 0.5, 1);
+      }
+
+      const lx = nx * state.tileW;
+      const ly = ny * state.tileH;
+      return localToGlobal(lx, ly);
+    }
+
+    function lonLatToVec3(lon, lat, R){
+      return new THREE.Vector3(
+        R * Math.cos(lat) * Math.sin(lon),
+        R * Math.sin(lat),
+        R * Math.cos(lat) * Math.cos(lon)
+      );
+    }
+
+    function vec3ToLonLat(v, R){
+      const x = v.x / R;
+      const y = v.y / R;
+      const z = v.z / R;
+      const lat = Math.asin(clamp(y, -1, 1));
+      const lon = Math.atan2(x, z);
+      return { lon, lat };
+    }
+
+    // ===== 3D Mini Globe (mesh + draggable slots + camera frame)
+    const globeState = {
+      ready:false,
+      renderer:null,
+      scene:null,
+      camera:null,
+      globe:null,
+      markers:null,
+      cameraIndicator:null,
+      cameraFrame:null,
+      raycaster:null,
+      mouse:null,
+      rotX:0.22,
+      rotY:-0.55,
+      auto:true,
+      dragging:false,
+      lastX:0,
+      lastY:0,
+      globeRadius:1.25,
+      markerDrag:{ active:false, itemIndex:-1 },
+      lastPickedAt:0,
+    };
+
+    function ensureMiniGlobe(){
+      if(globeState.ready) return true;
+      if(!window.THREE || !miniGlobe) return false;
+
+      const w = miniGlobe.clientWidth || 300;
+      const h = miniGlobe.clientHeight || 200;
+
+      const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+      renderer.setSize(w,h);
+      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      miniGlobe.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(38, w/h, 0.1, 100);
+      camera.position.set(0,0,4.15);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.60));
+      const dir = new THREE.DirectionalLight(0xffffff, 0.70);
+      dir.position.set(3,2,4);
+      scene.add(dir);
+
+      // mesh globe
+      const globeRadius = globeState.globeRadius;
+      const globeGeo = new THREE.SphereGeometry(globeRadius, 56, 40);
+      const globeMat = new THREE.MeshBasicMaterial({
+        color: 0x9aa4b2,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.55
+      });
+      const globe = new THREE.Mesh(globeGeo, globeMat);
+      scene.add(globe);
+
+      // lat/lon lines
+      const gridGroup = new THREE.Group();
+      scene.add(gridGroup);
+
+      const gridMat = new THREE.LineBasicMaterial({ color: 0x6b7280, transparent:true, opacity: 0.35 });
+      const majorMat = new THREE.LineBasicMaterial({ color: 0x93c5fd, transparent:true, opacity: 0.35 });
+
+      function addCircleOnSphere(isLat, angleRad, isMajor){
+        const seg = 128;
+        const pts = [];
+        for(let i=0;i<=seg;i++){
+          const t = (i/seg) * Math.PI*2;
+          let x,y,z;
+          if(isLat){
+            const lat = angleRad;
+            const lon = t - Math.PI;
+            x = globeRadius * Math.cos(lat) * Math.sin(lon);
+            y = globeRadius * Math.sin(lat);
+            z = globeRadius * Math.cos(lat) * Math.cos(lon);
+          } else {
+            const lon = angleRad;
+            const lat = (t - Math.PI) / 2;
+            x = globeRadius * Math.cos(lat) * Math.sin(lon);
+            y = globeRadius * Math.sin(lat);
+            z = globeRadius * Math.cos(lat) * Math.cos(lon);
+          }
+          pts.push(new THREE.Vector3(x,y,z));
+        }
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        const ln = new THREE.Line(geo, isMajor ? majorMat : gridMat);
+        gridGroup.add(ln);
+      }
+
+      addCircleOnSphere(true, 0, true);
+      addCircleOnSphere(false, 0, true);
+      for(let d=-60; d<=60; d+=15){ if(d!==0) addCircleOnSphere(true, (d*Math.PI)/180, false); }
+      for(let d=-150; d<=150; d+=30){ if(d!==0) addCircleOnSphere(false, (d*Math.PI)/180, false); }
+
+      const markers = new THREE.Group();
+      scene.add(markers);
+
+      // camera indicator + viewport frame
+      const cameraIndicator = new THREE.Mesh(
+        new THREE.RingGeometry(0.06, 0.09, 32),
+        new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent:true, opacity: 0.95, side: THREE.DoubleSide })
+      );
+      scene.add(cameraIndicator);
+
+      const frameMat = new THREE.LineBasicMaterial({ color: 0x22c55e, transparent:true, opacity: 0.65 });
+      const frameGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0,0,0),
+        new THREE.Vector3(0,0,0),
+        new THREE.Vector3(0,0,0),
+        new THREE.Vector3(0,0,0),
+        new THREE.Vector3(0,0,0),
+      ]);
+      const cameraFrame = new THREE.Line(frameGeo, frameMat);
+      scene.add(cameraFrame);
+
+      globeState.renderer = renderer;
+      globeState.scene = scene;
+      globeState.camera = camera;
+      globeState.globe = globe;
+      globeState.markers = markers;
+      globeState.cameraIndicator = cameraIndicator;
+      globeState.cameraFrame = cameraFrame;
+      globeState.raycaster = new THREE.Raycaster();
+      globeState.mouse = new THREE.Vector2();
+      globeState.ready = true;
+      globeState.globeRadius = globeRadius;
+
+      const canvas = renderer.domElement;
+
+      const onDown = (ev)=>{
+        const rect = canvas.getBoundingClientRect();
+        const x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+        const y = -(((ev.clientY - rect.top) / rect.height) * 2 - 1);
+        globeState.mouse.set(x,y);
+        globeState.raycaster.setFromCamera(globeState.mouse, camera);
+
+        // drag a marker => move slot in GLOBAL coords (within current camera tile)
+        const mkHits = globeState.raycaster.intersectObjects(markers.children, true);
+        if(mkHits && mkHits.length){
+          const idx = mkHits[0].object?.userData?.itemIndex;
+          if(Number.isFinite(idx)){
+            globeState.markerDrag.active = true;
+            globeState.markerDrag.itemIndex = idx;
+            globeState.auto = false;
+            document.body.classList.add('panningGlobe');
+            try{ canvas.setPointerCapture(ev.pointerId); }catch(_){}
+            return;
+          }
+        }
+
+        // else rotate globe
+        globeState.dragging = true;
+        globeState.lastX = ev.clientX;
+        globeState.lastY = ev.clientY;
+        globeState.auto = false;
+        document.body.classList.add('panningGlobe');
+        try{ canvas.setPointerCapture(ev.pointerId); }catch(_){}
+      };
+
+      const onMove = (ev)=>{
+        if(globeState.markerDrag.active){
+          const rect = canvas.getBoundingClientRect();
+          const x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+          const y = -(((ev.clientY - rect.top) / rect.height) * 2 - 1);
+          globeState.mouse.set(x,y);
+          globeState.raycaster.setFromCamera(globeState.mouse, camera);
+
+          const hit = globeState.raycaster.intersectObject(globe, true)[0];
+          if(hit && hit.point){
+            const R = globeState.globeRadius;
+            const ll = vec3ToLonLat(hit.point, R);
+            const g = lonLatToGlobal(ll.lon, ll.lat); // in current camera tile
+
+            const idx = globeState.markerDrag.itemIndex;
+            if(state.items[idx]){
+              const it = state.items[idx];
+              it.gx = g.gx - it.w/2;
+              it.gy = g.gy - it.h/2;
+              state.activeId = it.id;
+
+              renderItems();
+              renderSlotsList();
+              drawMiniMap();
+            }
+          }
+          return;
+        }
+
+        if(!globeState.dragging) return;
+        const dx = ev.clientX - globeState.lastX;
+        const dy = ev.clientY - globeState.lastY;
+        globeState.lastX = ev.clientX;
+        globeState.lastY = ev.clientY;
+
+        globeState.rotY += dx * 0.008;
+        globeState.rotX += dy * 0.008;
+        globeState.rotX = clamp(globeState.rotX, -1.2, 1.2);
+      };
+
+      const onUp = (ev)=>{
+        globeState.dragging = false;
+        globeState.markerDrag.active = false;
+        globeState.markerDrag.itemIndex = -1;
+        document.body.classList.remove('panningGlobe');
+        try{ canvas.releasePointerCapture(ev.pointerId); }catch(_){}
+      };
+
+      canvas.addEventListener('pointerdown', onDown);
+      canvas.addEventListener('pointermove', onMove);
+      canvas.addEventListener('pointerup', onUp);
+      canvas.addEventListener('pointercancel', onUp);
+
+      canvas.addEventListener('dblclick', (ev)=>{
+        // Double-clic sur le globe = repositionner la caméra (viewer) sur le point cliqué.
+        // (Garde-fou: si Alt est pressé, on conserve l'ancien comportement: toggle auto-rotation.)
+        if(ev.altKey){
+          globeState.auto = !globeState.auto;
+          return;
+        }
+
+        const rect = canvas.getBoundingClientRect();
+        const x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+        const y = -(((ev.clientY - rect.top) / rect.height) * 2 - 1);
+        globeState.mouse.set(x,y);
+        globeState.raycaster.setFromCamera(globeState.mouse, camera);
+
+        const hit = globeState.raycaster.intersectObject(globe, true)[0];
+        if(hit && hit.point){
+          globeState.auto = false;
+
+          const R = globeState.globeRadius;
+          const ll = vec3ToLonLat(hit.point, R);
+          const g = lonLatToGlobal(ll.lon, ll.lat); // dans la tuile courante de la caméra
+
+          // Center la caméra du viewer sur le point cliqué (GLOBAL)
+          scrollToGlobalCenter(g.gx, g.gy);
+
+          // Refresh overlays / minimap
+          renderSlotsList();
+          drawMiniMap();
+        }
+      });
+
+      // click marker => target (center item)
+      canvas.addEventListener('click', (ev)=>{
+        if(globeState.markerDrag.active) return;
+        const now = performance.now();
+        if(now - globeState.lastPickedAt < 120) return;
+
+        const rect = canvas.getBoundingClientRect();
+        const x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+        const y = -(((ev.clientY - rect.top) / rect.height) * 2 - 1);
+        globeState.mouse.set(x,y);
+        globeState.raycaster.setFromCamera(globeState.mouse, camera);
+
+        const hits = globeState.raycaster.intersectObjects(markers.children, true);
+        if(hits && hits.length){
+          const idx = hits[0].object?.userData?.itemIndex;
+          if(Number.isFinite(idx) && state.items[idx]){
+            globeState.lastPickedAt = now;
+            state.activeId = state.items[idx].id;
+            centerOnItem(state.activeId);
+            renderSlotsList();
+            drawMiniMap();
+          }
+        }
+      });
+
+      const onResize = ()=>{
+        if(!globeState.ready) return;
+        const W = miniGlobe.clientWidth || 300;
+        const H = miniGlobe.clientHeight || 200;
+        renderer.setSize(W,H);
+        camera.aspect = W / H;
+        camera.updateProjectionMatrix();
+      };
+      window.addEventListener('resize', onResize, { passive:true });
+
+      const tick = ()=>{
+        if(!miniGlobe.isConnected) return;
+        requestAnimationFrame(tick);
+
+        if(globeState.auto && !globeState.dragging && !globeState.markerDrag.active){
+          globeState.rotY += 0.0025;
+        }
+
+        globe.rotation.y = globeState.rotY;
+        globe.rotation.x = globeState.rotX;
+        gridGroup.rotation.copy(globe.rotation);
+
+        renderer.render(scene, camera);
+      };
+      tick();
+
+      return true;
+    }
+
+    function updateMiniGlobe(){
+      if(!ensureMiniGlobe()) return;
+
+      const markers = globeState.markers;
+      while(markers.children.length) markers.remove(markers.children[0]);
+
+      const R = globeState.globeRadius;
+      const mkGeo = new THREE.SphereGeometry(0.045, 12, 10);
+
+      for(let i=0;i<state.items.length;i++){
+        const it = state.items[i];
+        const cx = it.gx + it.w/2;
+        const cy = it.gy + it.h/2;
+
+        const ll = globalToLonLat(cx, cy);
+        const p = lonLatToVec3(ll.lon, ll.lat, R);
+
+        const isActive = (it.id === state.activeId);
+        const mkMat = new THREE.MeshBasicMaterial({ color: isActive ? 0x3b82f6 : 0x22c55e });
+
+        const m = new THREE.Mesh(mkGeo, mkMat);
+        m.position.copy(p);
+        m.userData = { itemIndex: i };
+        if(isActive) m.scale.setScalar(1.25);
+        markers.add(m);
+      }
+
+      // camera indicator + viewport frame (use GLOBAL camera)
+      const vc = getViewerCenterGlobal();
+      const llc = globalToLonLat(vc.gx, vc.gy);
+      const pc = lonLatToVec3(llc.lon, llc.lat, R);
+
+      const n = pc.clone().normalize();
+      const ring = globeState.cameraIndicator;
+      ring.position.copy(pc.clone().add(n.clone().multiplyScalar(0.02)));
+      ring.lookAt(0,0,0);
+
+      const vr = getViewportGlobalRect();
+      const corners = [
+        { x: vr.x,       y: vr.y },
+        { x: vr.x+vr.w,  y: vr.y },
+        { x: vr.x+vr.w,  y: vr.y+vr.h },
+        { x: vr.x,       y: vr.y+vr.h },
+      ];
+
+      const pts = [];
+      for(const c of corners){
+        const ll = globalToLonLat(c.x, c.y);
+        const p = lonLatToVec3(ll.lon, ll.lat, R);
+        pts.push(p.clone().add(p.clone().normalize().multiplyScalar(0.02)));
+      }
+      pts.push(pts[0].clone());
+      globeState.cameraFrame.geometry.setFromPoints(pts);
+    }
+
+    // ===== Items: render local position from GLOBAL coords (modulo)
+    function createItemEl(it){
+      const el = document.createElement("div");
+      el.className = "item";
+      el.dataset.id = it.id;
+
+      // local position within current tile
+      const local = globalToLocal(it.gx, it.gy);
+      el.style.left = local.lx+"px";
+      el.style.top  = local.ly+"px";
+      el.style.width = it.w+"px";
+
+      const t = globalTileIndex(it.gx, it.gy);
+      el.innerHTML = `
+        <div class="itemHead">
+          <div style="font-weight:800">${it.title}</div>
+          <div class="badge">T(${t.tx},${t.ty})</div>
+        </div>
+        <div class="itemBody">
+          Stocké en GLOBAL coords (infini).<br>
+          Affiché modulo tuile (wrap).<br>
+          <span class="muted">Double-clic: target.</span>
+        </div>
+      `;
+
+      el.addEventListener("pointerdown", (ev)=>{
+        if(ev.button !== 0) return;
+        ev.stopPropagation();
+        state.activeId = it.id;
+
+        const rect = el.getBoundingClientRect();
+        const localX = (ev.clientX - rect.left) / state.zoom;
+        const localY = (ev.clientY - rect.top) / state.zoom;
+
+        state.drag.active = true;
+        state.drag.id = it.id;
+        state.drag.dx = localX;
+        state.drag.dy = localY;
+
+        el.classList.add("dragging");
+        el.setPointerCapture(ev.pointerId);
+        renderSlotsList();
+        updateMiniGlobe();
+      });
+
+      el.addEventListener("pointermove", (ev)=>{
+        if(!state.drag.active) return;
+        if(state.drag.id !== it.id) return;
+
+        // pointer in viewer => local coords in current tile
+        const vRect = viewer.getBoundingClientRect();
+        const mx = (ev.clientX - vRect.left) + viewer.scrollLeft;
+        const my = (ev.clientY - vRect.top) + viewer.scrollTop;
+
+        const lx = (mx / state.zoom) - state.drag.dx;
+        const ly = (my / state.zoom) - state.drag.dy;
+
+        // convert to GLOBAL in current camera tile
+        const g = localToGlobal(lx, ly);
+        it.gx = g.gx;
+        it.gy = g.gy;
+
+        // update displayed local (modulo tile)
+        const local = globalToLocal(it.gx, it.gy);
+        el.style.left = local.lx+"px";
+        el.style.top  = local.ly+"px";
+
+        updateMiniGlobe();
+      });
+
+      const stopDrag = (ev)=>{
+        if(!state.drag.active) return;
+        if(state.drag.id !== it.id) return;
+        state.drag.active = false;
+        state.drag.id = null;
+        el.classList.remove("dragging");
+        try{ el.releasePointerCapture(ev.pointerId); }catch(_){}
+        renderItems();        // refresh tile badges
+        updateMiniGlobe();
+      };
+      el.addEventListener("pointerup", stopDrag);
+      el.addEventListener("pointercancel", stopDrag);
+
+      el.addEventListener("dblclick", ()=>{
+        state.activeId = it.id;
+        centerOnItem(it.id);
+        renderSlotsList();
+        updateMiniGlobe();
+      });
+
+      return el;
+    }
+
+    function renderItems(){
+      stage.innerHTML = "";
+      for(const it of state.items){
+        stage.appendChild(createItemEl(it));
+      }
+    }
+
+    function renderSlotsList(){
+      slotsList.innerHTML = "";
+      for(const it of state.items){
+        const chip = document.createElement("div");
+        chip.className = "chip" + (it.id === state.activeId ? " on" : "");
+        const t = globalTileIndex(it.gx, it.gy);
+        chip.textContent = `${it.title} · T(${t.tx},${t.ty})`;
+        chip.title = "Target: centrer cet item";
+        chip.onclick = ()=>{
+          state.activeId = it.id;
+          centerOnItem(it.id);
+          renderSlotsList();
+          updateMiniGlobe();
+        };
+        slotsList.appendChild(chip);
+      }
+    }
+
+    function centerOnItem(id){
+      const it = state.items.find(x=>x.id===id);
+      if(!it) return;
+      scrollToGlobalCenter(it.gx + it.w/2, it.gy + it.h/2);
+    }
+
+    function addItem(){
+      const id = genId();
+      const c = getViewerCenterGlobal();
+      const w = 220, h = 140;
+
+      let gx = c.gx - w/2;
+      let gy = c.gy - h/2;
+
+      if(!state.placeNewAtCenter){
+        // spread a bit in global space
+        gx = (state.items.length * 260);
+        gy = (state.items.length * 190);
+      }
+
+      const it = { id, gx, gy, w, h, title:"Slot "+(state.items.length+1) };
+      state.items.push(it);
+      state.activeId = id;
+
+      renderItems();
+      renderSlotsList();
+      updateMiniGlobe();
+    }
+
+    // ===== Viewer pan: pointer drag on background
+    function canStartViewerPan(ev){
+      const t = ev.target;
+      if(!(t instanceof HTMLElement)) return true;
+      if(t.closest(".item")) return false;
+      return true;
+    }
+
+    viewer.addEventListener("pointerdown", (ev)=>{
+      if(ev.button !== 0) return;
+      if(!canStartViewerPan(ev)) return;
+
+      state.viewerPan.active = true;
+      state.viewerPan.x = ev.clientX;
+      state.viewerPan.y = ev.clientY;
+      state.viewerPan.sl = viewer.scrollLeft;
+      state.viewerPan.st = viewer.scrollTop;
+      document.body.classList.add("panningViewer");
+      viewer.setPointerCapture(ev.pointerId);
+    });
+
+    viewer.addEventListener("pointermove", (ev)=>{
+      if(!state.viewerPan.active) return;
+      const dx = ev.clientX - state.viewerPan.x;
+      const dy = ev.clientY - state.viewerPan.y;
+
+      viewer.scrollLeft = state.viewerPan.sl - dx;
+      viewer.scrollTop  = state.viewerPan.st - dy;
+
+      const w = wrapViewerScroll();
+      if(w.wrapped){
+        // shift baseline so drag continues seamlessly
+        state.viewerPan.sl += w.dx;
+        state.viewerPan.st += w.dy;
+      }
+
+      updateHud();
+      updateMiniGlobe();
+    });
+
+    viewer.addEventListener("pointerup", (ev)=>{
+      if(!state.viewerPan.active) return;
+      state.viewerPan.active = false;
+      document.body.classList.remove("panningViewer");
+      try{ viewer.releasePointerCapture(ev.pointerId); }catch(_){}
+    });
+
+    viewer.addEventListener("pointercancel", ()=>{
+      state.viewerPan.active = false;
+      document.body.classList.remove("panningViewer");
+    });
+
+    viewer.addEventListener("scroll", ()=>{
+      wrapViewerScroll();
+      updateHud();
+      updateMiniGlobe();
+    }, {passive:true});
+
+    function updateHud(){
+      wrapViewerScroll();
+      const sl = Math.round(viewer.scrollLeft);
+      const st = Math.round(viewer.scrollTop);
+      hudScroll.textContent = sl + "," + st;
+
+      const c = getViewerCenterGlobal();
+      posPill.textContent = `x:${Math.round(c.gx)} y:${Math.round(c.gy)} · T(${state.camTileX},${state.camTileY})`;
+      tileTag.textContent = `Tile (${state.camTileX},${state.camTileY})`;
+      document.body.classList.toggle("canPan", true);
+    }
+
+    function drawMiniMap(){ updateMiniGlobe(); }
+
+    // ===== UI
+    $("#btnCenterWorld").onclick = ()=>centerTile();
+    $("#btnAddItem").onclick = ()=>addItem();
+    toggleAutoCenter.onchange = ()=>{ state.placeNewAtCenter = !!toggleAutoCenter.checked; };
+
+    zoomRange.oninput = ()=>{
+      state.zoom = clamp((parseInt(zoomRange.value,10)||100)/100, 0.6, 1.4);
+      applyZoom();
+    };
+    $("#btnResetZoom").onclick = ()=>{
+      zoomRange.value = "100";
+      zoomRange.dispatchEvent(new Event("input"));
+    };
+
+    // ===== Init
+    applyTileSize();
+    addItem(); addItem(); addItem(); addItem();
+
+    requestAnimationFrame(()=>{
+      // start centered in the tile
+      centerTile();
+      updateHud();
+      renderSlotsList();
+      ensureMiniGlobe();
+      updateMiniGlobe();
+      applyZoom();
+    });
+  </script>
+</body>
+</html>

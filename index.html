@@ -1,0 +1,2546 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Framework Engine - Éditeur HTML/CSS/JS</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        * { box-sizing: border-box; }
+        
+        :root {
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-tertiary: #21262d;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --accent: #58a6ff;
+            --success: #3fb950;
+            --warning: #d29922;
+            --error: #f85149;
+            --border: #30363d;
+        }
+        
+        body {
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            margin: 0;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        .panel {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+        }
+        
+        .panel-header {
+            background: var(--bg-tertiary);
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--border);
+            border-radius: 8px 8px 0 0;
+            font-weight: 600;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        /* Console */
+        #console-output {
+            font-family: 'Fira Code', 'Consolas', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            padding: 12px;
+            height: calc(100% - 90px);
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+        
+        #console-input-wrapper {
+            display: flex;
+            align-items: center;
+            padding: 8px 12px;
+            border-top: 1px solid var(--border);
+            background: var(--bg-tertiary);
+            position: relative;
+        }
+        
+        #console-input {
+            flex: 1;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 8px 12px;
+            color: var(--text-primary);
+            font-family: 'Fira Code', 'Consolas', monospace;
+            font-size: 13px;
+            outline: none;
+        }
+        
+        #console-input:focus {
+            border-color: var(--accent);
+        }
+        
+        .prompt {
+            color: var(--success);
+            margin-right: 8px;
+            font-family: 'Fira Code', monospace;
+        }
+        
+        .output-line { margin-bottom: 4px; }
+        .output-command { color: var(--accent); }
+        .output-success { color: var(--success); }
+        .output-error { color: var(--error); }
+        .output-info { color: var(--text-secondary); }
+        
+        /* Tree */
+        #tree-view {
+            padding: 12px;
+            height: calc(100% - 40px);
+            overflow: auto;
+            font-family: 'Fira Code', monospace;
+            font-size: 12px;
+        }
+        
+        .tree-node {
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 4px;
+            margin: 2px 0;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .tree-node:hover {
+            background: var(--bg-tertiary);
+        }
+        
+        .tree-node.selected {
+            background: rgba(88, 166, 255, 0.2);
+            border: 1px solid var(--accent);
+        }
+        
+        .tree-node.current {
+            background: rgba(63, 185, 80, 0.2);
+            border: 1px solid var(--success);
+        }
+        
+        .tree-toggle {
+            width: 16px;
+            height: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-secondary);
+            font-size: 10px;
+        }
+        
+        .tree-tag {
+            color: var(--warning);
+        }
+        
+        .tree-id {
+            color: var(--accent);
+            font-size: 11px;
+        }
+        
+        .tree-class {
+            color: var(--success);
+            font-size: 11px;
+        }
+        
+        .tree-children {
+            margin-left: 20px;
+        }
+        
+        /* Overlay autocomplete */
+        #autocomplete-overlay {
+            position: absolute;
+            bottom: 100%;
+            left: 12px;
+            right: 12px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            max-height: 300px;
+            overflow-y: auto;
+            display: none;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.3);
+            z-index: 1000;
+        }
+        
+        #autocomplete-overlay.visible {
+            display: block;
+        }
+        
+        .autocomplete-item {
+            padding: 10px 14px;
+            cursor: pointer;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+        
+        .autocomplete-item:last-child {
+            border-bottom: none;
+        }
+        
+        .autocomplete-item:hover,
+        .autocomplete-item.active {
+            background: var(--bg-tertiary);
+        }
+        
+        .autocomplete-item.active {
+            border-left: 3px solid var(--accent);
+        }
+        
+        .autocomplete-text {
+            font-weight: 600;
+            color: var(--accent);
+        }
+        
+        .autocomplete-type {
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: var(--bg-tertiary);
+            color: var(--text-secondary);
+            text-transform: uppercase;
+        }
+        
+        .autocomplete-desc {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+        
+        .autocomplete-syntax {
+            font-size: 11px;
+            color: var(--warning);
+            font-family: monospace;
+            margin-top: 4px;
+        }
+        
+        /* Preview */
+        #preview-frame {
+            width: 100%;
+            height: calc(100% - 40px);
+            border: none;
+            background: white;
+            border-radius: 0 0 8px 8px;
+        }
+        
+        /* Groups panel */
+        .group-item {
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+        }
+        
+        .group-item:hover {
+            background: var(--bg-tertiary);
+        }
+        
+        .group-name {
+            font-weight: 600;
+            color: var(--accent);
+        }
+        
+        .group-count {
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+        
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 2px;
+            padding: 4px;
+            background: var(--bg-tertiary);
+            border-radius: 6px;
+        }
+        
+        .tab {
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            color: var(--text-secondary);
+            transition: all 0.2s;
+        }
+        
+        .tab:hover {
+            color: var(--text-primary);
+        }
+        
+        .tab.active {
+            background: var(--accent);
+            color: white;
+        }
+        
+        /* Code display */
+        .code-block {
+            background: var(--bg-primary);
+            padding: 12px;
+            border-radius: 6px;
+            font-family: 'Fira Code', monospace;
+            font-size: 12px;
+            overflow: auto;
+            max-height: 100%;
+            white-space: pre;
+        }
+        
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: var(--bg-primary);
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-secondary);
+        }
+        
+        /* Status bar */
+        #status-bar {
+            background: var(--bg-tertiary);
+            padding: 4px 12px;
+            font-size: 11px;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+            border-top: 1px solid var(--border);
+        }
+        
+        /* Buttons */
+        .btn {
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+        
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #79b8ff;
+        }
+        
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+        
+        .btn-secondary:hover {
+            border-color: var(--accent);
+        }
+        
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+        
+        .modal-overlay.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        
+        .modal {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            width: 90%;
+            max-width: 800px;
+            max-height: 80vh;
+            overflow: hidden;
+            transform: scale(0.9);
+            transition: transform 0.2s;
+        }
+        
+        .modal-overlay.visible .modal {
+            transform: scale(1);
+        }
+        
+        .modal-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .modal-body {
+            padding: 20px;
+            overflow-y: auto;
+            max-height: 60vh;
+        }
+        
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 20px;
+            cursor: pointer;
+        }
+        
+        .modal-close:hover {
+            color: var(--text-primary);
+        }
+        
+        /* Property editor */
+        .prop-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+            align-items: center;
+        }
+        
+        .prop-label {
+            width: 120px;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+        
+        .prop-input {
+            flex: 1;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 6px 10px;
+            color: var(--text-primary);
+            font-size: 12px;
+        }
+        
+        .prop-input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+        
+        /* Color Picker */
+        .color-picker-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+        
+        .color-preview {
+            width: 32px;
+            height: 32px;
+            border: 2px solid var(--border);
+            border-radius: 4px;
+            cursor: pointer;
+            vertical-align: middle;
+        }
+        
+        .color-picker-panel {
+            position: absolute;
+            bottom: 100%;
+            left: 0;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            z-index: 3000;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.3);
+            display: none;
+        }
+        
+        .color-picker-panel.visible {
+            display: block;
+        }
+        
+        .color-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 4px;
+            margin-bottom: 8px;
+        }
+        
+        .color-swatch {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+            cursor: pointer;
+            border: 1px solid var(--border);
+        }
+        
+        .color-swatch:hover {
+            transform: scale(1.1);
+        }
+        
+        .color-hex-input {
+            width: 100%;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 6px;
+            color: var(--text-primary);
+            font-family: monospace;
+            font-size: 12px;
+        }
+        
+        /* Tailwind Panel */
+        .tw-category {
+            margin-bottom: 12px;
+        }
+        
+        .tw-category-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+        
+        .tw-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+        
+        .tw-tag {
+            padding: 4px 8px;
+            background: var(--bg-tertiary);
+            border-radius: 4px;
+            font-size: 11px;
+            font-family: monospace;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+        
+        .tw-tag:hover {
+            border-color: var(--accent);
+            background: var(--bg-primary);
+        }
+        
+        .tw-tag.selected {
+            background: rgba(88, 166, 255, 0.2);
+            border-color: var(--accent);
+        }
+        
+        /* Assets Panel */
+        .asset-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .asset-preview {
+            width: 40px;
+            height: 40px;
+            object-fit: cover;
+            border-radius: 4px;
+            background: var(--bg-primary);
+        }
+        
+        .asset-info {
+            flex: 1;
+            overflow: hidden;
+        }
+        
+        .asset-name {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .asset-size {
+            font-size: 10px;
+            color: var(--text-secondary);
+        }
+        
+        /* Snippets Panel */
+        .snippet-item {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+        }
+        
+        .snippet-item:hover {
+            background: var(--bg-tertiary);
+        }
+        
+        .snippet-name {
+            font-weight: 600;
+            color: var(--accent);
+            font-size: 13px;
+        }
+        
+        .snippet-preview {
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        /* Export Tabs */
+        .export-tabs {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 12px;
+        }
+        
+        .export-tab {
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            background: var(--bg-tertiary);
+            color: var(--text-secondary);
+        }
+        
+        .export-tab.active {
+            background: var(--accent);
+            color: white;
+        }
+        
+        /* Search input */
+        .search-input {
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 6px 10px;
+            color: var(--text-primary);
+            font-size: 12px;
+            width: 100%;
+            margin-bottom: 8px;
+        }
+        
+        .search-input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+        
+        /* View Modes */
+        .view-container {
+            display: none;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .view-container.active {
+            display: flex;
+        }
+        
+        .view-split .left-panel {
+            width: 280px;
+            min-width: 280px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .view-split .center-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .view-split .right-panel {
+            width: 380px;
+            min-width: 380px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .view-console .console-full {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .view-console .console-full .panel {
+            border: none;
+            border-radius: 0;
+        }
+        
+        .view-tree .tree-full {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .view-tree .tree-full .panel {
+            border: none;
+            border-radius: 0;
+        }
+        
+        .view-preview .preview-full {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .view-preview .preview-full .panel {
+            border: none;
+            border-radius: 0;
+        }
+        
+        #console-input-wrapper-full, #console-input-wrapper {
+            position: relative;
+        }
+        
+        #autocomplete-overlay-full {
+            position: absolute;
+            bottom: 100%;
+            left: 12px;
+            right: 12px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            max-height: 300px;
+            overflow-y: auto;
+            display: none;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.3);
+            z-index: 1000;
+        }
+        
+        #autocomplete-overlay-full.visible {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="h-screen flex flex-col">
+        <!-- Header -->
+        <header class="flex items-center justify-between px-4 py-2 border-b border-[#30363d] bg-[#161b22]">
+            <div class="flex items-center gap-4">
+                <h1 class="text-lg font-bold text-[#58a6ff]">⚡ Framework Engine</h1>
+                <div class="tabs">
+                    <div class="tab active" data-view="split">Split</div>
+                    <div class="tab" data-view="console">Console</div>
+                    <div class="tab" data-view="tree">Tree</div>
+                    <div class="tab" data-view="preview">Preview</div>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button class="btn btn-secondary" onclick="showHelp()">❓ Aide</button>
+                <button class="btn btn-secondary" onclick="showImport()">📥 Import</button>
+                <div class="relative" style="display: inline-block;">
+                    <button class="btn btn-secondary" onclick="toggleExportMenu()">📤 Export ▾</button>
+                    <div id="export-menu" class="absolute right-0 mt-2 bg-[#21262d] border border-[#30363d] rounded-lg shadow-xl hidden z-50 min-w-48">
+                        <button class="block w-full text-left px-4 py-2 hover:bg-[#30363d] text-sm" onclick="exportProject('html')">📄 HTML</button>
+                        <button class="block w-full text-left px-4 py-2 hover:bg-[#30363d] text-sm" onclick="exportProject('react')">⚛️ React</button>
+                        <button class="block w-full text-left px-4 py-2 hover:bg-[#30363d] text-sm" onclick="exportProject('vue')">💚 Vue</button>
+                        <button class="block w-full text-left px-4 py-2 hover:bg-[#30363d] text-sm" onclick="exportProject('svelte')">🧡 Svelte</button>
+                        <div class="border-t border-[#30363d] my-1"></div>
+                        <button class="block w-full text-left px-4 py-2 hover:bg-[#30363d] text-sm" onclick="exportScript()">📜 Script (Aperçu)</button>
+                        <button class="block w-full text-left px-4 py-2 hover:bg-[#30363d] text-sm" onclick="downloadScriptDirect()">💾 Télécharger Script</button>
+                    </div>
+                </div>
+                <button class="btn btn-primary" onclick="refreshPreview()">▶ Preview</button>
+            </div>
+        </header>
+        
+        <!-- Main content -->
+        <main class="flex-1 flex overflow-hidden p-2 gap-2" id="main-content">
+            <!-- View: Split (default) -->
+            <div id="view-split" class="view-container view-split active" style="display: flex;">
+                <!-- Left: Tree + Groups -->
+                <div class="left-panel">
+                    <div class="panel flex-1">
+                        <div class="panel-header">
+                            <span>🌳 Arborescence</span>
+                            <div class="flex items-center gap-2">
+                                <span id="path-display" class="text-xs font-normal text-[#8b949e]">/</span>
+                                <button class="btn btn-secondary text-xs" onclick="showTreePreview()" title="Afficher la structure">📋</button>
+                            </div>
+                        </div>
+                        <div id="tree-view"></div>
+                    </div>
+                    
+                    <div class="panel h-48">
+                        <div class="panel-header">
+                            <span>📁 Groupes</span>
+                            <span id="groups-count" class="text-xs font-normal">0</span>
+                        </div>
+                        <div id="groups-list" class="overflow-auto h-[calc(100%-40px)]"></div>
+                    </div>
+                    
+                    <div class="panel h-48">
+                        <div class="panel-header">
+                            <span>🎨 Tailwind CSS</span>
+                            <button class="btn btn-secondary text-xs" onclick="toggleTailwindPanel()">✕</button>
+                        </div>
+                        <div id="tailwind-panel" class="p-2 h-[calc(100%-40px)] overflow-auto">
+                            <input type="text" class="search-input" placeholder="Rechercher..." oninput="filterTailwind(this.value)">
+                            <div id="tailwind-content"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="panel h-32">
+                        <div class="panel-header">
+                            <span>🖼 Assets</span>
+                            <button class="btn btn-secondary text-xs" onclick="document.getElementById('asset-upload').click()">+ Upload</button>
+                            <input type="file" id="asset-upload" accept="image/*" style="display:none" onchange="handleAssetUpload(event)">
+                        </div>
+                        <div id="assets-list" class="overflow-auto h-[calc(100%-40px)]"></div>
+                    </div>
+                    
+                    <div class="panel h-32">
+                        <div class="panel-header">
+                            <span>📝 Snippets</span>
+                            <button class="btn btn-secondary text-xs" onclick="showSnippetModal()">+ Nouveau</button>
+                        </div>
+                        <div id="snippets-list" class="overflow-auto h-[calc(100%-40px)]"></div>
+                    </div>
+                </div>
+                
+                <!-- Center: Console -->
+                <div class="center-panel panel flex flex-col">
+                    <div class="panel-header">
+                        <span>💻 Console</span>
+                        <div class="flex gap-2">
+                            <button class="btn btn-secondary text-xs" onclick="consoleEngine.framework.undo(); updateUI();">↩ Undo</button>
+                            <button class="btn btn-secondary text-xs" onclick="consoleEngine.framework.redo(); updateUI();">↪ Redo</button>
+                            <button class="btn btn-secondary text-xs" onclick="clearConsole()">🗑 Clear</button>
+                        </div>
+                    </div>
+                    <div id="console-output" style="flex: 1; overflow-y: auto;"></div>
+                    <div id="console-input-wrapper">
+                        <span class="prompt">❯</span>
+                        <input type="text" id="console-input" placeholder="Tapez une commande... (help pour l'aide)" autocomplete="off">
+                        <div id="autocomplete-overlay"></div>
+                    </div>
+                </div>
+                
+                <!-- Right: Preview + Code -->
+                <div class="right-panel">
+                    <div class="panel flex-1">
+                        <div class="panel-header">
+                            <span>👁 Prévisualisation</span>
+                            <div class="flex items-center gap-2">
+                                <select id="viewport-select" class="bg-[#21262d] text-xs text-[#e6edf3] border border-[#30363d] rounded px-2 py-1" onchange="changeViewport(this.value)">
+                                    <option value="100%">Desktop (100%)</option>
+                                    <option value="768px">Tablet (768px)</option>
+                                    <option value="375px">Mobile (375px)</option>
+                                </select>
+                                <button class="btn btn-secondary text-xs" onclick="refreshPreview()">🔄 Refresh</button>
+                            </div>
+                        </div>
+                        <div id="preview-container" class="flex justify-center bg-[#0d1117] h-[calc(100%-40px)] overflow-auto p-4">
+                            <iframe id="preview-frame" style="width: 100%; height: 100%; border: none; background: white; border-radius: 4px;"></iframe>
+                        </div>
+                    </div>
+                    
+                    <div class="panel h-64">
+                        <div class="panel-header">
+                            <span>📝 Code généré</span>
+                            <div class="tabs">
+                                <div class="tab active" data-code="html" onclick="switchCodeTab('html')">HTML</div>
+                                <div class="tab" data-code="css" onclick="switchCodeTab('css')">CSS</div>
+                                <div class="tab" data-code="js" onclick="switchCodeTab('js')">JS</div>
+                            </div>
+                        </div>
+                        <div id="code-view" class="code-block h-[calc(100%-48px)] overflow-auto"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- View: Console Only -->
+            <div id="view-console" class="view-container view-console">
+                <div class="console-full panel">
+                    <div class="panel-header">
+                        <span>💻 Console</span>
+                        <div class="flex gap-2">
+                            <button class="btn btn-secondary text-xs" onclick="consoleEngine.framework.undo(); updateUI();">↩ Undo</button>
+                            <button class="btn btn-secondary text-xs" onclick="consoleEngine.framework.redo(); updateUI();">↪ Redo</button>
+                            <button class="btn btn-secondary text-xs" onclick="clearConsole()">🗑 Clear</button>
+                        </div>
+                    </div>
+                    <div id="console-output-full" style="flex: 1; overflow-y: auto;"></div>
+                    <div id="console-input-wrapper-full">
+                        <span class="prompt">❯</span>
+                        <input type="text" id="console-input-full" placeholder="Tapez une commande... (help pour l'aide)" autocomplete="off">
+                        <div id="autocomplete-overlay-full"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- View: Tree Only -->
+            <div id="view-tree" class="view-container view-tree">
+                <div class="tree-full panel">
+                    <div class="panel-header">
+                        <span>🌳 Arborescence</span>
+                        <span id="path-display-tree" class="text-xs font-normal text-[#8b949e]">/</span>
+                    </div>
+                    <div id="tree-view-full" style="height: calc(100% - 40px); overflow: auto;"></div>
+                </div>
+            </div>
+            
+            <!-- View: Preview Only -->
+            <div id="view-preview" class="view-container view-preview">
+                <div class="preview-full panel">
+                    <div class="panel-header">
+                        <span>👁 Prévisualisation</span>
+                        <div class="flex items-center gap-2">
+                            <select id="viewport-select-preview" class="bg-[#21262d] text-xs text-[#e6edf3] border border-[#30363d] rounded px-2 py-1" onchange="changeViewportPreview(this.value)">
+                                <option value="100%">Desktop (100%)</option>
+                                <option value="768px">Tablet (768px)</option>
+                                <option value="375px">Mobile (375px)</option>
+                            </select>
+                            <button class="btn btn-secondary text-xs" onclick="refreshPreview()">🔄 Refresh</button>
+                        </div>
+                    </div>
+                    <div id="preview-container-full" class="flex justify-center bg-[#0d1117] h-[calc(100%-40px)] overflow-auto p-4">
+                        <iframe id="preview-frame-full" style="width: 100%; height: 100%; border: none; background: white; border-radius: 4px;"></iframe>
+                    </div>
+                </div>
+            </div>
+        </main>
+        
+        <!-- Status bar -->
+        <div id="status-bar">
+            <div>
+                <span id="status-selection">Sélection: 0</span>
+                <span class="mx-2">|</span>
+                <span id="status-elements">Éléments: 0</span>
+            </div>
+            <div>
+                <span id="status-message">Prêt</span>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Help Modal -->
+    <div id="help-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="text-lg font-bold">📖 Aide - Commandes disponibles</h2>
+                <button class="modal-close" onclick="hideHelp()">×</button>
+            </div>
+            <div class="modal-body">
+                <div id="help-content"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Export Modal -->
+    <div id="export-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="text-lg font-bold">📤 Export du projet</h2>
+                <button class="modal-close" onclick="hideExport()">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="export-tabs">
+                    <div class="export-tab active" data-format="html" onclick="switchExportFormat('html')">HTML</div>
+                    <div class="export-tab" data-format="react" onclick="switchExportFormat('react')">React</div>
+                    <div class="export-tab" data-format="vue" onclick="switchExportFormat('vue')">Vue</div>
+                    <div class="export-tab" data-format="svelte" onclick="switchExportFormat('svelte')">Svelte</div>
+                </div>
+                <div class="flex gap-2 mb-4">
+                    <button class="btn btn-primary" onclick="copyExport()">📋 Copier</button>
+                    <button class="btn btn-secondary" onclick="downloadExport()">💾 Télécharger</button>
+                </div>
+                <pre id="export-content" class="code-block max-h-96 overflow-auto"></pre>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Import Modal -->
+    <div id="import-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="text-lg font-bold">📥 Importer</h2>
+                <button class="modal-close" onclick="hideImport()">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="export-tabs mb-4">
+                    <div class="export-tab active" data-import="html" onclick="switchImportTab('html')">HTML</div>
+                    <div class="export-tab" data-import="script" onclick="switchImportTab('script')">Script</div>
+                </div>
+                
+                <div id="import-html-panel">
+                    <p class="text-sm text-[#8b949e] mb-4">Collez le code HTML ou téléversez un fichier.</p>
+                    <div class="flex gap-2 mb-2">
+                        <button class="btn btn-secondary text-xs" onclick="document.getElementById('html-upload').click()">📤 Téléverser HTML</button>
+                        <input type="file" id="html-upload" accept=".html,.htm" style="display:none" onchange="handleHTMLUpload(event)">
+                        <button class="btn btn-secondary text-xs" onclick="loadExample()">📄 Charger exemple</button>
+                    </div>
+                    <textarea id="import-content" class="code-block w-full h-48 mb-4" placeholder="<!DOCTYPE html> - Collez votre code ici..."></textarea>
+                </div>
+                
+                <div id="import-script-panel" style="display: none;">
+                    <p class="text-sm text-[#8b949e] mb-4">Collez un script de commandes WebEngine ou téléversez un fichier.</p>
+                    <div class="flex gap-2 mb-2">
+                        <button class="btn btn-secondary text-xs" onclick="document.getElementById('script-upload').click()">📤 Téléverser Script</button>
+                        <input type="file" id="script-upload" accept=".txt,.script,.ws" style="display:none" onchange="handleScriptUpload(event)">
+                        <button class="btn btn-secondary text-xs" onclick="loadScriptExample()">📄 Charger exemple complet</button>
+                    </div>
+                    <textarea id="import-script" class="code-block w-full h-48 mb-4" placeholder="# Commandes WebEngine&#10;add div -id=main -class=container&#10;add h1 -parent=main -text='Bienvenue'"></textarea>
+                </div>
+                
+                <div class="flex gap-2">
+                    <button class="btn btn-primary" onclick="executeImport()">✅ Importer</button>
+                    <button class="btn btn-secondary" onclick="hideImport()">Annuler</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Snippet Modal -->
+    <div id="snippet-modal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="text-lg font-bold">📝 Créer un Snippet</h2>
+                <button class="modal-close" onclick="hideSnippetModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="prop-row">
+                    <label class="prop-label">Nom du snippet</label>
+                    <input type="text" id="snippet-name" class="prop-input" placeholder="mon-snippet">
+                </div>
+                <div class="prop-row">
+                    <label class="prop-label">Code</label>
+                    <textarea id="snippet-code" class="prop-input" rows="6" placeholder="add div -class='container'"></textarea>
+                </div>
+                <div class="prop-row">
+                    <label class="prop-label">Description</label>
+                    <input type="text" id="snippet-desc" class="prop-input" placeholder="Description optionnelle">
+                </div>
+                <div class="flex gap-2 mt-4">
+                    <button id="save-snippet-btn" class="btn btn-primary">💾 Sauvegarder</button>
+                    <button class="btn btn-secondary" onclick="hideSnippetModal()">Annuler</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Color Picker Modal -->
+    <div id="color-picker-modal" class="modal-overlay">
+        <div class="modal" style="max-width: 400px;">
+            <div class="modal-header">
+                <h2 class="text-lg font-bold">🎨 Sélecteur de couleur</h2>
+                <button class="modal-close" onclick="hideColorPicker()">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="color-picker-wrapper" style="width: 100%; text-align: center;">
+                    <input type="color" id="color-input" class="color-preview" oninput="updateColorFromPicker(this.value)">
+                    <div style="margin-top: 12px;">
+                        <input type="text" id="color-hex" class="color-hex-input" placeholder="#000000" oninput="updateColorFromHex(this.value)">
+                    </div>
+                    <div class="color-grid" id="color-grid" style="margin-top: 12px;"></div>
+                    <div class="flex gap-2 mt-4">
+                        <button class="btn btn-primary flex-1" onclick="applyColor()">Appliquer</button>
+                        <button class="btn btn-secondary" onclick="hideColorPicker()">Annuler</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Scripts -->
+    <script src="init.js"></script>
+    <script src="engine.js"></script>
+    <script>
+        // Initialize framework
+        let framework, consoleEngine;
+        let autocompleteIndex = 0;
+        let currentSuggestions = [];
+        let currentCodeTab = 'html';
+        let currentExportFormat = 'html';
+        let currentColorTarget = null;
+        let selectedTailwindClasses = [];
+        let tailwindData = {
+            layout: ['container','mx-auto','px-4','py-2','m-4','p-4','w-full','h-full','min-h-screen','max-w-xs','max-w-sm','max-w-md','max-w-lg','max-w-xl','max-w-2xl','max-w-4xl','max-w-full','max-h-full','min-w-full','min-h-full'],
+            flexbox: ['flex','inline-flex','flex-row','flex-row-reverse','flex-col','flex-col-reverse','justify-start','justify-center','justify-end','justify-between','justify-around','justify-evenly','items-start','items-center','items-end','items-baseline','items-stretch','flex-1','flex-auto','flex-shrink-0','flex-grow','flex-wrap','flex-wrap-reverse','flex-nowrap'],
+            grid: ['grid','inline-grid','grid-cols-1','grid-cols-2','grid-cols-3','grid-cols-4','grid-cols-5','grid-cols-6','grid-cols-7','grid-cols-8','grid-cols-9','grid-cols-10','grid-cols-11','grid-cols-12','gap-1','gap-2','gap-3','gap-4','gap-5','gap-6','gap-8','gap-10','gap-x-2','gap-y-4'],
+            spacing: ['m-0','m-1','m-2','m-3','m-4','m-5','m-6','m-8','m-10','m-12','m-auto','mx-auto','my-4','mt-4','mb-4','ml-4','mr-4','p-0','p-1','p-2','p-3','p-4','p-5','p-6','p-8','p-10','p-12','py-4','px-4','pt-4','pb-4','pl-4','pr-4'],
+            sizing: ['w-0','w-1','w-2','w-3','w-4','w-5','w-6','w-8','w-10','w-12','w-16','w-20','w-24','w-32','w-40','w-48','w-64','w-auto','w-1/2','w-1/3','w-2/3','w-1/4','w-3/4','w-full','w-screen','h-0','h-1','h-2','h-3','h-4','h-5','h-6','h-8','h-10','h-12','h-16','h-20','h-24','h-32','h-40','h-48','h-64','h-auto','h-full','h-screen','min-h-0','min-h-full','min-h-screen','max-h-0','max-h-full','max-h-screen'],
+            typography: ['text-xs','text-sm','text-base','text-lg','text-xl','text-2xl','text-3xl','text-4xl','text-5xl','text-6xl','font-thin','font-extralight','font-light','font-normal','font-medium','font-semibold','font-bold','font-extrabold','font-black','italic','not-italic','uppercase','lowercase','capitalize','normal-case','underline','line-through','no-underline','antialiased','subpixel-antialiased'],
+            colors: ['text-white','text-black','text-red-500','text-blue-500','text-green-500','text-yellow-500','text-purple-500','text-pink-500','text-indigo-500','text-gray-500','bg-white','bg-black','bg-red-500','bg-blue-500','bg-green-500','bg-yellow-500','bg-purple-500','bg-pink-500','bg-indigo-500','bg-gray-500','bg-opacity-25','bg-opacity-50','bg-opacity-75'],
+            borders: ['border','border-2','border-4','border-8','border-none','border-t','border-t-2','border-t-4','border-b','border-b-2','border-b-4','border-l','border-l-2','border-r','border-r-2','rounded','rounded-sm','rounded-md','rounded-lg','rounded-xl','rounded-2xl','rounded-full','rounded-t','rounded-t-md','rounded-t-lg','rounded-b','rounded-b-md','rounded-b-lg'],
+            effects: ['shadow','shadow-sm','shadow-md','shadow-lg','shadow-xl','shadow-2xl','shadow-inner','shadow-none','opacity-0','opacity-25','opacity-50','opacity-75','opacity-100'],
+            transforms: ['scale-50','scale-75','scale-90','scale-95','scale-100','scale-105','scale-110','scale-125','scale-150','rotate-0','rotate-1','rotate-2','rotate-3','rotate-6','rotate-12','rotate-45','rotate-90','rotate-180','translate-x-0','translate-x-1','translate-x-2','translate-x-4','translate-x-full','translate-y-0','translate-y-1','translate-y-2','translate-y-4','translate-y-full']
+        };
+        const presetColors = ['#000000','#ffffff','#ff0000','#00ff00','#0000ff','#ffff00','#ff00ff','#00ffff','#ff8800','#8800ff','#0088ff','#88ff00','#ff0088','#888888','#444444','#cccccc'];
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            // Initialize
+            initFramework();
+            framework = new FrameworkEngine();
+            consoleEngine = new ConsoleEngine(framework);
+            
+            // Setup event listeners
+            setupConsole();
+            setupConsoleFull();
+            setupTabs();
+            setupTreeEvents();
+            
+            // Initialize new features
+            initColorPicker();
+            initTailwindPanel();
+            initSnippets();
+            initAssets();
+            
+            // Setup save snippet button event
+            const saveSnippetBtn = document.getElementById('save-snippet-btn');
+            if (saveSnippetBtn) {
+                saveSnippetBtn.addEventListener('click', saveSnippet);
+            }
+            
+            // Initial UI update
+            updateUI();
+            
+            // Welcome message
+            appendOutput('Bienvenue dans Framework Engine! 🚀', 'info');
+            appendOutput('Tapez "help" pour voir les commandes disponibles.', 'info');
+            appendOutput('', '');
+        });
+        
+        function setupConsole() {
+            const input = document.getElementById('console-input');
+            const overlay = document.getElementById('autocomplete-overlay');
+            
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    executeCommand();
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (overlay.classList.contains('visible')) {
+                        navigateAutocomplete(-1);
+                    } else {
+                        input.value = consoleEngine.getPreviousCommand();
+                    }
+                } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (overlay.classList.contains('visible')) {
+                        navigateAutocomplete(1);
+                    } else {
+                        input.value = consoleEngine.getNextCommand();
+                    }
+                } else if (e.key === 'Tab') {
+                    e.preventDefault();
+                    if (currentSuggestions.length > 0) {
+                        applyAutocomplete(currentSuggestions[autocompleteIndex]);
+                    }
+                } else if (e.key === 'Escape') {
+                    hideAutocomplete();
+                }
+            });
+            
+            input.addEventListener('input', () => {
+                updateAutocomplete();
+            });
+            
+            input.addEventListener('blur', () => {
+                setTimeout(hideAutocomplete, 200);
+            });
+        }
+        
+        function setupTabs() {
+            document.querySelectorAll('[data-view]').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    switchView(tab.dataset.view);
+                });
+            });
+            
+            document.querySelectorAll('[data-code]').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    document.querySelectorAll('[data-code]').forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    currentCodeTab = tab.dataset.code;
+                    updateCodeView();
+                });
+            });
+        }
+        
+        function switchView(viewName) {
+            // Update tab states
+            document.querySelectorAll('[data-view]').forEach(t => t.classList.remove('active'));
+            document.querySelector(`[data-view="${viewName}"]`).classList.add('active');
+            
+            // Hide all view containers
+            document.querySelectorAll('.view-container').forEach(v => {
+                v.classList.remove('active');
+                v.style.display = 'none';
+            });
+            
+            // Show selected view
+            const viewEl = document.getElementById(`view-${viewName}`);
+            if (viewEl) {
+                viewEl.classList.add('active');
+                viewEl.style.display = 'flex';
+            }
+            
+            // Sync data between views
+            syncViewData();
+            
+            // Refresh preview if in preview mode
+            if (viewName === 'preview') {
+                refreshPreviewFull();
+            }
+            
+            document.getElementById('status-message').textContent = `Vue: ${viewName.charAt(0).toUpperCase() + viewName.slice(1)}`;
+        }
+        
+        function syncViewData() {
+            // Sync console output
+            const consoleOutput = document.getElementById('console-output');
+            const consoleOutputFull = document.getElementById('console-output-full');
+            if (consoleOutputFull) {
+                consoleOutputFull.innerHTML = consoleOutput.innerHTML;
+                consoleOutputFull.scrollTop = consoleOutputFull.scrollHeight;
+            }
+            
+            // Sync tree view
+            const treeViewFull = document.getElementById('tree-view-full');
+            const pathDisplayTree = document.getElementById('path-display-tree');
+            if (treeViewFull) {
+                treeViewFull.innerHTML = document.getElementById('tree-view').innerHTML;
+                if (pathDisplayTree) {
+                    pathDisplayTree.textContent = document.getElementById('path-display').textContent;
+                }
+                // Re-setup tree events for full view
+                setupTreeEventsFull();
+            }
+        }
+        
+        function setupTreeEventsFull() {
+            const treeView = document.getElementById('tree-view-full');
+            if (treeView) {
+                treeView.addEventListener('click', (e) => {
+                    const node = e.target.closest('.tree-node');
+                    if (node) {
+                        const id = node.dataset.id;
+                        if (e.shiftKey) {
+                            if (framework.selection.includes(id)) {
+                                framework.selection = framework.selection.filter(s => s !== id);
+                            } else {
+                                framework.selection.push(id);
+                            }
+                        } else if (e.ctrlKey || e.metaKey) {
+                            framework.navigate(id);
+                        } else {
+                            framework.selection = [id];
+                        }
+                        updateUI();
+                    }
+                    
+                    const toggle = e.target.closest('.tree-toggle');
+                    if (toggle) {
+                        const children = toggle.closest('.tree-node').nextElementSibling;
+                        if (children && children.classList.contains('tree-children')) {
+                            children.style.display = children.style.display === 'none' ? 'block' : 'none';
+                            toggle.textContent = children.style.display === 'none' ? '▶' : '▼';
+                        }
+                    }
+                });
+            }
+        }
+        
+        function setupConsoleFull() {
+            const input = document.getElementById('console-input-full');
+            if (!input) return;
+            
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    executeCommandFull();
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    input.value = consoleEngine.getPreviousCommand();
+                } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    input.value = consoleEngine.getNextCommand();
+                } else if (e.key === 'Tab') {
+                    e.preventDefault();
+                    updateAutocompleteFull();
+                } else if (e.key === 'Escape') {
+                    hideAutocompleteFull();
+                }
+            });
+            
+            input.addEventListener('input', () => {
+                updateAutocompleteFull();
+            });
+            
+            input.addEventListener('blur', () => {
+                setTimeout(hideAutocompleteFull, 200);
+            });
+        }
+        
+        function executeCommandFull() {
+            const input = document.getElementById('console-input-full');
+            const command = input.value.trim();
+            
+            if (!command) return;
+            
+            appendOutputFull(`❯ ${command}`, 'command');
+            
+            const result = consoleEngine.execute(command);
+            
+            if (result.error) {
+                appendOutputFull(`✗ ${result.error}`, 'error');
+            } else if (result.preview) {
+                refreshPreviewFull();
+                appendOutputFull('✓ Prévisualisation mise à jour', 'success');
+            } else if (result.output !== undefined) {
+                if (result.type === 'help') {
+                    displayHelp(result.output);
+                } else if (result.type === 'code') {
+                    appendOutputFull('✓ Code généré (voir export)', 'success');
+                } else if (result.output.action === 'showImport') {
+                    showImport();
+                } else if (typeof result.output === 'string') {
+                    appendOutputFull(result.output, 'info');
+                } else {
+                    appendOutputFull(JSON.stringify(result.output, null, 2), 'info');
+                }
+            } else if (result.success) {
+                appendOutputFull('✓ Commande exécutée', 'success');
+            }
+            
+            input.value = '';
+            updateUI();
+        }
+        
+        function appendOutputFull(text, type = '') {
+            const output = document.getElementById('console-output-full');
+            if (!output) return;
+            
+            const line = document.createElement('div');
+            line.className = `output-line output-${type}`;
+            line.textContent = text;
+            output.appendChild(line);
+            output.scrollTop = output.scrollHeight;
+        }
+        
+        function updateAutocompleteFull() {
+            const input = document.getElementById('console-input-full');
+            const value = input.value;
+            const overlay = document.getElementById('autocomplete-overlay-full');
+            
+            if (!value || !overlay) return;
+            
+            const tokens = value.split(' ');
+            const lastToken = tokens[tokens.length - 1];
+            
+            const searchTerm = tokens.length === 1 ? value : lastToken;
+            const suggestions = framework.getSuggestions(searchTerm, 'command');
+            
+            if (suggestions.length > 0) {
+                overlay.classList.add('visible');
+                overlay.innerHTML = suggestions.map((s, i) => `
+                    <div class="autocomplete-item" onclick="applyAutocompleteFull('${s.text}')">
+                        <div class="autocomplete-text">${s.text}</div>
+                        <div class="autocomplete-desc">${s.desc || ''}</div>
+                    </div>
+                `).join('');
+            } else {
+                overlay.classList.remove('visible');
+            }
+        }
+        
+        function applyAutocompleteFull(text) {
+            const input = document.getElementById('console-input-full');
+            const tokens = input.value.split(' ');
+            tokens[tokens.length - 1] = text;
+            input.value = tokens.join(' ') + ' ';
+            document.getElementById('autocomplete-overlay-full').classList.remove('visible');
+            input.focus();
+        }
+        
+        function hideAutocompleteFull() {
+            const overlay = document.getElementById('autocomplete-overlay-full');
+            if (overlay) overlay.classList.remove('visible');
+        }
+        
+        function refreshPreviewFull() {
+            const iframe = document.getElementById('preview-frame-full');
+            if (iframe) {
+                const html = framework.exportFull();
+                iframe.srcdoc = html;
+            }
+        }
+        
+        function changeViewportPreview(width) {
+            const iframe = document.getElementById('preview-frame-full');
+            if (iframe) {
+                iframe.style.width = width;
+            }
+        }
+        
+        function switchCodeTab(tab) {
+            document.querySelectorAll('[data-code]').forEach(t => {
+                t.classList.toggle('active', t.dataset.code === tab);
+            });
+            currentCodeTab = tab;
+            updateCodeView();
+        }
+        
+        function setupTreeEvents() {
+            document.getElementById('tree-view').addEventListener('click', (e) => {
+                const node = e.target.closest('.tree-node');
+                if (node) {
+                    const id = node.dataset.id;
+                    if (e.shiftKey) {
+                        // Multi-select
+                        if (framework.selection.includes(id)) {
+                            framework.selection = framework.selection.filter(s => s !== id);
+                        } else {
+                            framework.selection.push(id);
+                        }
+                    } else if (e.ctrlKey || e.metaKey) {
+                        // Navigate to
+                        framework.navigate(id);
+                    } else {
+                        // Single select
+                        framework.selection = [id];
+                    }
+                    updateUI();
+                }
+                
+                const toggle = e.target.closest('.tree-toggle');
+                if (toggle) {
+                    const children = toggle.closest('.tree-node').nextElementSibling;
+                    if (children && children.classList.contains('tree-children')) {
+                        children.style.display = children.style.display === 'none' ? 'block' : 'none';
+                        toggle.textContent = children.style.display === 'none' ? '▶' : '▼';
+                    }
+                }
+            });
+        }
+        
+        function executeCommand() {
+            const input = document.getElementById('console-input');
+            const command = input.value.trim();
+            
+            if (!command) return;
+            
+            appendOutput(`❯ ${command}`, 'command');
+            
+            const result = consoleEngine.execute(command);
+            
+            if (result.error) {
+                appendOutput(`✗ ${result.error}`, 'error');
+            } else if (result.preview) {
+                refreshPreview();
+                appendOutput('✓ Prévisualisation mise à jour', 'success');
+            } else if (result.output !== undefined) {
+                if (result.type === 'help') {
+                    displayHelp(result.output);
+                } else if (result.type === 'code') {
+                    appendOutput('✓ Code généré (voir export)', 'success');
+                } else if (result.output.action === 'showImport') {
+                    showImport();
+                } else if (typeof result.output === 'string') {
+                    appendOutput(result.output, 'info');
+                } else {
+                    appendOutput(JSON.stringify(result.output, null, 2), 'info');
+                }
+            } else if (result.success) {
+                appendOutput('✓ Commande exécutée', 'success');
+            }
+            
+            input.value = '';
+            hideAutocomplete();
+            updateUI();
+        }
+        
+        function appendOutput(text, type = '') {
+            const output = document.getElementById('console-output');
+            const line = document.createElement('div');
+            line.className = `output-line output-${type}`;
+            line.textContent = text;
+            output.appendChild(line);
+            output.scrollTop = output.scrollHeight;
+        }
+        
+        function clearConsole() {
+            document.getElementById('console-output').innerHTML = '';
+        }
+        
+        function updateAutocomplete() {
+            const input = document.getElementById('console-input');
+            const value = input.value;
+            const overlay = document.getElementById('autocomplete-overlay');
+            
+            if (!value) {
+                hideAutocomplete();
+                return;
+            }
+            
+            const tokens = value.split(' ');
+            const lastToken = tokens[tokens.length - 1];
+            const firstToken = tokens[0].toLowerCase();
+            
+            let context = 'command';
+            if (tokens.length === 1) {
+                context = 'command';
+            } else if (['add', 'wrap', 'rename'].includes(firstToken)) {
+                context = 'tag';
+            } else if (['style', 'css', 'rstyle'].includes(firstToken)) {
+                context = 'css';
+            } else if (['on', 'off'].includes(firstToken)) {
+                context = 'event';
+            }
+            
+            const searchTerm = tokens.length === 1 ? value : lastToken;
+            currentSuggestions = framework.getSuggestions(searchTerm, context);
+            autocompleteIndex = 0;
+            
+            if (currentSuggestions.length > 0) {
+                showAutocomplete();
+                renderAutocomplete();
+            } else {
+                hideAutocomplete();
+            }
+        }
+        
+        function showAutocomplete() {
+            document.getElementById('autocomplete-overlay').classList.add('visible');
+        }
+        
+        function hideAutocomplete() {
+            document.getElementById('autocomplete-overlay').classList.remove('visible');
+            currentSuggestions = [];
+            autocompleteIndex = 0;
+        }
+        
+        function renderAutocomplete() {
+            const overlay = document.getElementById('autocomplete-overlay');
+            overlay.innerHTML = currentSuggestions.map((s, i) => `
+                <div class="autocomplete-item ${i === autocompleteIndex ? 'active' : ''}" data-index="${i}">
+                    <div>
+                        <div class="autocomplete-text">${s.text}</div>
+                        <div class="autocomplete-desc">${s.desc || ''}</div>
+                        ${s.syntax ? `<div class="autocomplete-syntax">${s.syntax}</div>` : ''}
+                    </div>
+                    <span class="autocomplete-type">${s.type || s.category || ''}</span>
+                </div>
+            `).join('');
+            
+            overlay.querySelectorAll('.autocomplete-item').forEach(item => {
+                item.addEventListener('click', () => {
+                    applyAutocomplete(currentSuggestions[parseInt(item.dataset.index)]);
+                });
+            });
+        }
+        
+        function navigateAutocomplete(direction) {
+            autocompleteIndex = Math.max(0, Math.min(currentSuggestions.length - 1, autocompleteIndex + direction));
+            renderAutocomplete();
+        }
+        
+        function applyAutocomplete(suggestion) {
+            const input = document.getElementById('console-input');
+            const tokens = input.value.split(' ');
+            tokens[tokens.length - 1] = suggestion.text;
+            input.value = tokens.join(' ') + ' ';
+            hideAutocomplete();
+            input.focus();
+        }
+        
+        function updateUI() {
+            updateTree();
+            updateGroups();
+            updateCodeView();
+            updateStatus();
+            document.getElementById('path-display').textContent = framework.getPath();
+        }
+        
+        function updateTree() {
+            const container = document.getElementById('tree-view');
+            container.innerHTML = renderTreeNode(framework.tree, 0);
+        }
+        
+        function renderTreeNode(node, depth) {
+            const hasChildren = node.children && node.children.length > 0;
+            const isSelected = framework.selection.includes(node.id);
+            const isCurrent = framework.getCurrentNode().id === node.id;
+            const classStr = node.attrs?.class ? ` <span class="tree-class">.${node.attrs.class.split(' ').join('.')}</span>` : '';
+            
+            let html = `
+                <div class="tree-node ${isSelected ? 'selected' : ''} ${isCurrent ? 'current' : ''}" data-id="${node.id}" style="padding-left: ${depth * 16}px">
+                    <span class="tree-toggle">${hasChildren ? '▼' : '•'}</span>
+                    <span class="tree-tag">&lt;${node.tag}&gt;</span>
+                    <span class="tree-id">#${node.id}</span>
+                    ${classStr}
+                </div>
+            `;
+            
+            if (hasChildren) {
+                html += `<div class="tree-children">`;
+                for (const child of node.children) {
+                    html += renderTreeNode(child, depth + 1);
+                }
+                html += `</div>`;
+            }
+            
+            return html;
+        }
+        
+        function updateGroups() {
+            const groups = framework.listGroups();
+            document.getElementById('groups-count').textContent = groups.length;
+            
+            document.getElementById('groups-list').innerHTML = groups.map(g => `
+                <div class="group-item" onclick="selectGroup('${g.name}')">
+                    <div class="group-name">${g.name}</div>
+                    <div class="group-count">${g.count} élément(s)</div>
+                </div>
+            `).join('') || '<div class="p-4 text-center text-[#8b949e]">Aucun groupe</div>';
+        }
+        
+        function selectGroup(name) {
+            const group = framework.getGroup(name);
+            if (group) {
+                framework.selection = group.map(e => e.id);
+                updateUI();
+                appendOutput(`✓ Groupe "${name}" sélectionné (${group.length} éléments)`, 'success');
+            }
+        }
+        
+        function updateCodeView() {
+            const codeView = document.getElementById('code-view');
+            
+            switch (currentCodeTab) {
+                case 'html':
+                    codeView.textContent = framework.generateHTML();
+                    break;
+                case 'css':
+                    codeView.textContent = framework.generateCSS() || '/* Aucune règle CSS */';
+                    break;
+                case 'js':
+                    codeView.textContent = framework.generateJS() || '// Aucun script';
+                    break;
+            }
+        }
+        
+        function updateStatus() {
+            document.getElementById('status-selection').textContent = `Sélection: ${framework.selection.length}`;
+            
+            let count = 0;
+            const countElements = (node) => {
+                count++;
+                if (node.children) node.children.forEach(countElements);
+            };
+            countElements(framework.tree);
+            document.getElementById('status-elements').textContent = `Éléments: ${count}`;
+        }
+        
+        function refreshPreview() {
+            const iframe = document.getElementById('preview-frame');
+            const html = framework.exportFull();
+            iframe.srcdoc = html;
+            document.getElementById('status-message').textContent = 'Prévisualisation mise à jour';
+        }
+        
+        // ========== Responsive Preview ==========
+        function changeViewport(width) {
+            const iframe = document.getElementById('preview-frame');
+            iframe.style.width = width;
+            document.getElementById('status-message').textContent = `Viewport: ${width}`;
+        }
+        
+        // ========== Color Picker ==========
+        function initColorPicker() {
+            const grid = document.getElementById('color-grid');
+            grid.innerHTML = presetColors.map(color => 
+                `<div class="color-swatch" style="background:${color}" onclick="selectColor('${color}')" title="${color}"></div>`
+            ).join('');
+        }
+        
+        function showColorPicker(target) {
+            currentColorTarget = target;
+            document.getElementById('color-picker-modal').classList.add('visible');
+        }
+        
+        function hideColorPicker() {
+            document.getElementById('color-picker-modal').classList.remove('visible');
+        }
+        
+        function selectColor(color) {
+            document.getElementById('color-input').value = color;
+            document.getElementById('color-hex').value = color;
+        }
+        
+        function updateColorFromPicker(color) {
+            document.getElementById('color-hex').value = color;
+        }
+        
+        function updateColorFromHex(hex) {
+            if (/^#[0-9A-Fa-f]{6}$/.test(hex)) {
+                document.getElementById('color-input').value = hex;
+            }
+        }
+        
+        function applyColor() {
+            const color = document.getElementById('color-hex').value;
+            if (currentColorTarget) {
+                const cmd = `style ${currentColorTarget} ${currentColorTarget.includes('color') ? 'color' : currentColorTarget} ${color}`;
+                consoleEngine.execute(cmd);
+                refreshPreview();
+                appendOutput(`✓ Couleur ${color} appliquée`, 'success');
+            }
+            hideColorPicker();
+        }
+        
+        // ========== Tailwind Panel ==========
+        function initTailwindPanel() {
+            renderTailwindPanel();
+        }
+        
+        function renderTailwindPanel(filter = '') {
+            const content = document.getElementById('tailwind-content');
+            let html = '';
+            
+            for (const [category, tags] of Object.entries(tailwindData)) {
+                const filteredTags = tags.filter(t => t.toLowerCase().includes(filter.toLowerCase()));
+                if (filteredTags.length > 0) {
+                    html += `
+                        <div class="tw-category">
+                            <div class="tw-category-title">${category}</div>
+                            <div class="tw-tags">
+                                ${filteredTags.map(tag => `
+                                    <span class="tw-tag ${selectedTailwindClasses.includes(tag) ? 'selected' : ''}" 
+                                          onclick="toggleTailwindClass('${tag}')">${tag}</span>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+            content.innerHTML = html || '<div class="text-center text-[#8b949e] p-4">Aucune classe trouvée</div>';
+        }
+        
+        function filterTailwind(value) {
+            renderTailwindPanel(value);
+        }
+        
+        function toggleTailwindClass(className) {
+            const idx = selectedTailwindClasses.indexOf(className);
+            if (idx === -1) {
+                selectedTailwindClasses.push(className);
+            } else {
+                selectedTailwindClasses.splice(idx, 1);
+            }
+            
+            // Re-render to show selection state
+            const filter = document.querySelector('#tailwind-panel .search-input')?.value || '';
+            renderTailwindPanel(filter);
+            
+            // Apply to selected elements
+            if (framework.selection.length > 0) {
+                for (const id of framework.selection) {
+                    const el = framework.findElement(id);
+                    if (el) {
+                        const currentClasses = el.attrs?.class?.split(' ').filter(c => c) || [];
+                        const newClasses = selectedTailwindClasses.filter(c => !currentClasses.includes(c));
+                        el.attrs.class = [...currentClasses, ...newClasses].join(' ');
+                    }
+                }
+                framework.saveState();
+                updateUI();
+                refreshPreview();
+                appendOutput(`✓ Classes Tailwind appliquées: ${selectedTailwindClasses.join(' ')}`, 'success');
+            }
+        }
+        
+        function toggleTailwindPanel() {
+            document.querySelector('.panel:nth-child(3)').classList.toggle('hidden');
+        }
+        
+        // ========== Snippets ==========
+        function initSnippets() {
+            renderSnippets();
+        }
+        
+        function renderSnippets() {
+            const snippets = JSON.parse(localStorage.getItem('framework_snippets') || '[]');
+            const container = document.getElementById('snippets-list');
+            
+            container.innerHTML = snippets.map((s, i) => `
+                <div class="snippet-item" onclick="useSnippet(${i})">
+                    <div class="snippet-name">${s.name}</div>
+                    <div class="snippet-preview">${s.code}</div>
+                </div>
+            `).join('') || '<div class="p-4 text-center text-[#8b949e]">Aucun snippet. Cliquez "+ Nouveau" pour créer.</div>';
+        }
+        
+        function showSnippetModal() {
+            const modal = document.getElementById('snippet-modal');
+            if (modal) {
+                modal.classList.add('visible');
+                const nameInput = document.getElementById('snippet-name') || modal.querySelector('[id="snippet-name"]');
+                const codeInput = document.getElementById('snippet-code') || modal.querySelector('[id="snippet-code"]');
+                const descInput = document.getElementById('snippet-desc') || modal.querySelector('[id="snippet-desc"]');
+                if (nameInput) nameInput.value = '';
+                if (codeInput) codeInput.value = '';
+                if (descInput) descInput.value = '';
+            }
+        }
+        
+        function hideSnippetModal() {
+            const modal = document.getElementById('snippet-modal');
+            if (modal) {
+                modal.classList.remove('visible');
+            }
+        }
+        
+        function saveSnippet() {
+            try {
+                console.log('saveSnippet called');
+                const allElements = document.querySelectorAll('*');
+                const snippetInputs = [];
+                allElements.forEach(el => {
+                    if (el.id && el.id.includes('snippet')) {
+                        snippetInputs.push({ id: el.id, tag: el.tagName });
+                    }
+                });
+                console.log('All snippet elements:', snippetInputs);
+                
+                const nameInput = document.getElementById('snippet-name');
+                const codeInput = document.getElementById('snippet-code');
+                
+                console.log('nameInput:', nameInput);
+                console.log('codeInput:', codeInput);
+                
+                if (!nameInput || !codeInput) {
+                    console.log('Inputs not found, checking all inputs...');
+                    const allInputs = document.querySelectorAll('input, textarea');
+                    console.log('All inputs:', Array.from(allInputs).map(i => ({id: i.id, name: i.name, placeholder: i.placeholder})));
+                    
+                    // Try to find by placeholder
+                    const byPlaceholder = Array.from(allInputs).find(i => i.placeholder && i.placeholder.includes('mon-snippet'));
+                    console.log('Found by placeholder:', byPlaceholder);
+                    
+                    appendOutput('✗ Erreur: formulaire non trouvé', 'error');
+                    return;
+                }
+                
+                const name = nameInput.value.trim();
+                const code = codeInput.value.trim();
+                
+                if (!name || !code) {
+                    appendOutput('✗ Nom et code requis', 'error');
+                    return;
+                }
+                
+                const descInput = document.getElementById('snippet-desc');
+                const desc = descInput ? descInput.value.trim() : '';
+                
+                const snippets = JSON.parse(localStorage.getItem('framework_snippets') || '[]');
+                snippets.push({ name, code, desc });
+                localStorage.setItem('framework_snippets', JSON.stringify(snippets));
+                
+                hideSnippetModal();
+                renderSnippets();
+                appendOutput(`✓ Snippet "${name}" créé`, 'success');
+            } catch (e) {
+                console.error('Error in saveSnippet:', e);
+                appendOutput('✗ Erreur: ' + e.message, 'error');
+            }
+        }
+        
+        function useSnippet(index) {
+            const snippets = JSON.parse(localStorage.getItem('framework_snippets') || '[]');
+            const snippet = snippets[index];
+            if (snippet) {
+                const result = consoleEngine.execute(snippet.code);
+                if (result.error) {
+                    appendOutput(`✗ ${result.error}`, 'error');
+                } else {
+                    appendOutput(`✓ Snippet "${snippet.name}" exécuté`, 'success');
+                    updateUI();
+                    refreshPreview();
+                }
+            }
+        }
+        
+        // ========== Assets ==========
+        function initAssets() {
+            renderAssets();
+        }
+        
+        function renderAssets() {
+            const assets = JSON.parse(localStorage.getItem('framework_assets') || '[]');
+            const container = document.getElementById('assets-list');
+            
+            container.innerHTML = assets.map((a, i) => `
+                <div class="asset-item">
+                    <img src="${a.data}" class="asset-preview" alt="${a.name}">
+                    <div class="asset-info">
+                        <div class="asset-name">${a.name}</div>
+                        <div class="asset-size">${a.size}</div>
+                    </div>
+                    <button class="btn btn-secondary text-xs" onclick="copyAssetUrl(${i})">📋</button>
+                    <button class="btn btn-secondary text-xs" onclick="deleteAsset(${i})">✕</button>
+                </div>
+            `).join('') || '<div class="p-4 text-center text-[#8b949e]">Aucun asset. Cliquez "+ Upload" pour ajouter.</div>';
+        }
+        
+        function handleAssetUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            if (!file.type.startsWith('image/')) {
+                appendOutput('✗ Seules les images sont supportées', 'error');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const assets = JSON.parse(localStorage.getItem('framework_assets') || '[]');
+                assets.push({
+                    name: file.name,
+                    data: e.target.result,
+                    size: `${Math.round(file.size / 1024)}KB`,
+                    type: file.type
+                });
+                localStorage.setItem('framework_assets', JSON.stringify(assets));
+                renderAssets();
+                appendOutput(`✓ Image "${file.name}" uploadée`, 'success');
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+        
+        function copyAssetUrl(index) {
+            const assets = JSON.parse(localStorage.getItem('framework_assets') || '[]');
+            const asset = assets[index];
+            if (asset) {
+                navigator.clipboard.writeText(asset.data).then(() => {
+                    document.getElementById('status-message').textContent = 'URL copiée dans le presse-papiers!';
+                    appendOutput('✓ URL de l\'image copiée', 'success');
+                });
+            }
+        }
+        
+        function deleteAsset(index) {
+            const assets = JSON.parse(localStorage.getItem('framework_assets') || '[]');
+            assets.splice(index, 1);
+            localStorage.setItem('framework_assets', JSON.stringify(assets));
+            renderAssets();
+            appendOutput('✓ Asset supprimé', 'success');
+        }
+        
+        // ========== Export Formats ==========
+        function switchExportFormat(format) {
+            currentExportFormat = format;
+            document.querySelectorAll('.export-tab').forEach(t => {
+                t.classList.toggle('active', t.dataset.format === format);
+            });
+            exportProject();
+        }
+        
+        function exportProject() {
+            const modal = document.getElementById('export-modal');
+            const content = document.getElementById('export-content');
+            
+            let code = '';
+            switch (currentExportFormat) {
+                case 'html':
+                    code = framework.exportFull();
+                    break;
+                case 'react':
+                    code = exportToReact();
+                    break;
+                case 'vue':
+                    code = exportToVue();
+                    break;
+                case 'svelte':
+                    code = exportToSvelte();
+                    break;
+            }
+            
+            content.textContent = code;
+            modal.classList.add('visible');
+        }
+        
+        function exportToReact() {
+            const html = framework.generateHTML();
+            const css = framework.generateCSS();
+            const js = framework.generateJS();
+            
+            return `import React from 'react';
+import './App.css';
+
+function App() {
+  return (
+    <div className="App">
+${html.replace(/^/gm, '      ')}
+    </div>
+  );
+}
+
+export default App;
+
+/* App.css */
+${css}
+
+/* In your index.js or separate file: */
+// Add event listeners after component mounts
+${js}`;
+        }
+        
+        function exportToVue() {
+            const html = framework.generateHTML();
+            const css = framework.generateCSS();
+            const js = framework.generateJS();
+            
+            return `<template>
+${html.replace(/^/gm, '  ')}
+</template>
+
+<scr` + `ipt>
+export default {
+  name: 'App',
+  mounted() {
+${js.split('\n').map(l => '    ' + l).join('\n')}
+  }
+}
+</scr` + `ipt>
+
+<style scoped>
+${css.replace(/^/gm, '  ')}
+</st` + `yle>`;
+        }
+        
+        function exportToSvelte() {
+            const html = framework.generateHTML();
+            const css = framework.generateCSS();
+            const js = framework.generateJS();
+            
+            return `<scr` + `ipt>
+${js}
+</scr` + `ipt>
+
+<style>
+${css}
+</st` + `yle>
+
+${html}`;
+        }
+        
+        function downloadExport() {
+            let ext = currentExportFormat;
+            if (ext === 'html') ext = 'html';
+            else if (ext === 'svelte') ext = 'svelte';
+            else if (ext === 'vue') ext = 'vue';
+            else if (ext === 'script') ext = 'txt';
+            
+            const content = document.getElementById('export-content').textContent;
+            const blob = new Blob([content], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `export.${ext}`;
+            a.click();
+            URL.revokeObjectURL(url);
+            document.getElementById('status-message').textContent = `Fichier exporté en ${currentExportFormat.toUpperCase()}!`;
+        }
+        
+        function showHelp() {
+            const modal = document.getElementById('help-modal');
+            const content = document.getElementById('help-content');
+            
+            const helpData = framework.getHelp();
+            content.innerHTML = helpData.map(category => `
+                <div class="mb-6">
+                    <h3 class="text-md font-bold text-[#58a6ff] mb-3 uppercase">${category.category}</h3>
+                    <div class="grid gap-2">
+                        ${category.commands.map(cmd => {
+                            const info = framework.getHelp(cmd);
+                            return `
+                                <div class="p-3 bg-[#21262d] rounded-lg">
+                                    <div class="font-bold text-[#f0883e]">${cmd}</div>
+                                    <div class="text-sm text-[#8b949e]">${info?.desc || ''}</div>
+                                    <div class="text-xs font-mono text-[#3fb950] mt-1">${info?.syntax || ''}</div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `).join('');
+            
+            modal.classList.add('visible');
+        }
+        
+        function hideHelp() {
+            document.getElementById('help-modal').classList.remove('visible');
+        }
+        
+        function displayHelp(data) {
+            if (Array.isArray(data)) {
+                data.forEach(cat => {
+                    appendOutput(`\n[${cat.category.toUpperCase()}]`, 'info');
+                    appendOutput(cat.commands.join(', '), 'info');
+                });
+            } else if (data) {
+                appendOutput(`${data.desc}`, 'info');
+                if (data.syntax) appendOutput(`Syntaxe: ${data.syntax}`, 'info');
+                if (data.example) appendOutput(`Exemple: ${data.example}`, 'info');
+            }
+        }
+        
+        function exportProject() {
+            const modal = document.getElementById('export-modal');
+            document.getElementById('export-content').textContent = framework.exportFull();
+            modal.classList.add('visible');
+        }
+        
+        function hideExport() {
+            document.getElementById('export-modal').classList.remove('visible');
+        }
+        
+        function copyExport() {
+            const content = document.getElementById('export-content').textContent;
+            navigator.clipboard.writeText(content).then(() => {
+                document.getElementById('status-message').textContent = 'Code copié dans le presse-papiers!';
+            });
+        }
+        
+        function downloadExport() {
+            const content = document.getElementById('export-content').textContent;
+            const isScript = content.includes('# WebEngine Script');
+            const ext = isScript ? 'txt' : currentExportFormat === 'html' ? 'html' : currentExportFormat;
+            const mime = isScript ? 'text/plain' : 'text/html';
+            const blob = new Blob([content], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `export.${ext}`;
+            a.click();
+            URL.revokeObjectURL(url);
+            document.getElementById('status-message').textContent = 'Fichier téléchargé!';
+        }
+        
+        function toggleExportMenu() {
+            const menu = document.getElementById('export-menu');
+            menu.classList.toggle('hidden');
+        }
+        
+        function exportScript() {
+            const script = framework.exportScript();
+            
+            // Show in export modal
+            document.querySelectorAll('.export-tab').forEach(t => t.classList.remove('active'));
+            document.querySelector('[data-format="html"]').classList.add('active');
+            currentExportFormat = 'script';
+            
+            document.getElementById('export-content').textContent = script;
+            document.getElementById('export-modal').classList.add('visible');
+            document.getElementById('export-menu').classList.add('hidden');
+            
+            document.getElementById('status-message').textContent = 'Script exporté! Copiez ou téléchargez.';
+        }
+        
+        function downloadScriptDirect() {
+            const script = framework.exportScript();
+            const blob = new Blob([script], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `webengine-script-${Date.now()}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            document.getElementById('export-menu').classList.add('hidden');
+            appendOutput('✓ Script téléchargé!', 'success');
+        }
+        
+        function downloadScript() {
+            const script = framework.exportScript();
+            const blob = new Blob([script], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `webengine-script-${Date.now()}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            document.getElementById('export-menu').classList.add('hidden');
+            appendOutput('✓ Script téléchargé!', 'success');
+        }
+        
+        // Close export menu when clicking outside
+        document.addEventListener('click', (e) => {
+            const menu = document.getElementById('export-menu');
+            if (menu && !menu.contains(e.target) && !e.target.closest('[onclick="toggleExportMenu()"]')) {
+                menu.classList.add('hidden');
+            }
+        });
+        
+        // ========== Import ==========
+        function showImport() {
+            document.getElementById('import-modal').classList.add('visible');
+            document.getElementById('import-content').value = '';
+        }
+        
+        function hideImport() {
+            document.getElementById('import-modal').classList.remove('visible');
+        }
+        
+        function handleImportFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('import-content').value = e.target.result;
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+        
+        function handleHTMLUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('import-content').value = e.target.result;
+                switchImportTab('html');
+                appendOutput(`✓ Fichier "${file.name}" chargé`, 'success');
+            };
+            reader.onerror = () => {
+                appendOutput(`✗ Erreur lors du chargement de "${file.name}"`, 'error');
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+        
+        function handleScriptUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('import-script').value = e.target.result;
+                switchImportTab('script');
+                appendOutput(`✓ Script "${file.name}" chargé`, 'success');
+            };
+            reader.onerror = () => {
+                appendOutput(`✗ Erreur lors du chargement de "${file.name}"`, 'error');
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+        
+        function loadExample() {
+            const exampleHTML = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exemple</title>
+    <style>
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 16px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h1>Bienvenue!</h1>
+            <p>Ceci est un exemple de projet importable.</p>
+        </div>
+    </div>
+</body>
+</html>`;
+            document.getElementById('import-content').value = exampleHTML;
+            switchImportTab('html');
+        }
+        
+        function switchImportTab(tab) {
+            document.querySelectorAll('[data-import]').forEach(t => {
+                t.classList.toggle('active', t.dataset.import === tab);
+            });
+            document.getElementById('import-html-panel').style.display = tab === 'html' ? 'block' : 'none';
+            document.getElementById('import-script-panel').style.display = tab === 'script' ? 'block' : 'none';
+        }
+        
+        function loadScriptExample() {
+            const exampleScript = `# WebEngine Script Complet - Portfolio Interactif
+
+# === 1. EFFACER ET CRÉER LA STRUCTURE ===
+clear
+add div -id=app -class="min-h-screen bg-gray-100 font-sans"
+
+# === 2. HEADER AVEC NAVIGATION ===
+add header -parent=app -id=header -class="bg-white shadow sticky top-0 z-50"
+add div -parent=header -class="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center"
+add h1 -parent=div -text="MonPortfolio" -class="text-2xl font-bold text-blue-600 cursor-pointer"
+add nav -parent=div -id=nav-menu -class="flex gap-6"
+add a -parent=nav-menu -href="#home" -data-section="home" -text="Accueil" -class="text-gray-600 hover:text-blue-600"
+add a -parent=nav-menu -href="#features" -data-section="features" -text="Features" -class="text-gray-600 hover:text-blue-600"
+add a -parent=nav-menu -href="#projects" -data-section="projects" -text="Projets" -class="text-gray-600 hover:text-blue-600"
+
+# === 3. SECTION HERO ===
+add section -parent=app -id=home -class="py-20 bg-gradient-to-r from-blue-600 to-purple-700 text-center"
+add div -parent=section -class="max-w-4xl mx-auto px-4"
+add h2 -parent=div -text="Développeur Web Full Stack" -class="text-4xl font-bold text-white mb-4"
+add p -parent=div -text="Applications modernes et performantes." -class="text-white/90 mb-8"
+
+# === 4. FEATURES ===
+add section -parent=app -id=features -class="py-16 bg-white"
+add div -parent=section -class="max-w-6xl mx-auto px-4"
+add h2 -parent=div -text="Ce que je fais" -class="text-3xl font-bold text-center mb-12"
+add div -parent=div -class="grid grid-cols-3 gap-8"
+add div -parent=features -class="p-6 bg-gray-50 rounded-xl"
+add h3 -parent=features -text="Frontend" -class="text-xl font-bold text-blue-600"
+add p -parent=features -text="React, Vue, Tailwind CSS"
+add div -parent=features -class="p-6 bg-gray-50 rounded-xl"
+add h3 -parent=features -text="Backend" -class="text-xl font-bold text-green-600"
+add p -parent=features -text="Node.js, Express, PostgreSQL"
+add div -parent=features -class="p-6 bg-gray-50 rounded-xl"
+add h3 -parent=features -text="Responsive" -class="text-xl font-bold text-purple-600"
+add p -parent=features -text="Design adaptatif"
+
+# === 5. PROJECTS ===
+add section -parent=app -id=projects -class="py-16 bg-gray-50"
+add div -parent=section -class="max-w-6xl mx-auto px-4"
+add h2 -parent=div -text="Mes Projets" -class="text-3xl font-bold text-center mb-12"
+add div -parent=div -class="grid grid-cols-3 gap-8"
+add article -parent=projects -class="bg-white rounded-xl overflow-hidden shadow-lg"
+add div -parent=article -class="h-40 bg-gradient-to-br from-purple-500 to-pink-500"
+add h3 -parent=article -text="E-Commerce Platform" -class="text-lg font-semibold p-4"
+add article -parent=projects -class="bg-white rounded-xl overflow-hidden shadow-lg"
+add div -parent=article -class="h-40 bg-gradient-to-br from-green-500 to-teal-500"
+add h3 -parent=article -text="Dashboard Analytics" -class="text-lg font-semibold p-4"
+add article -parent=projects -class="bg-white rounded-xl overflow-hidden shadow-lg"
+add div -parent=article -class="h-40 bg-gradient-to-br from-orange-500 to-red-500"
+add h3 -parent=article -text="Chat Application" -class="text-lg font-semibold p-4"
+
+# === 6. FOOTER ===
+add footer -parent=app -class="py-8 bg-gray-900 text-center text-white"
+add p -parent=footer -text="© 2024 MonPortfolio"
+
+# === 7. STYLES CSS ===
+style feature-frontend transition all 0.3s ease
+style feature-frontend:hover transform translateY(-5px)
+style project-ecommerce hover transform translateY(-5px)
+
+# === 8. ÉVÉNEMENTS ===
+event nav-menu click
+event project-ecommerce click
+event contact-form submit
+event window scroll
+
+# === 9. JAVASCRIPT ===
+js addEventListener('nav-menu click', function(e) {
+    if (e.target.tagName === 'A') {
+        e.preventDefault();
+        const section = document.getElementById(e.target.dataset.section);
+        if (section) section.scrollIntoView({ behavior: 'smooth' });
+    }
+});
+
+js addEventListener('project-ecommerce click', function() {
+    alert('Projet en cours de développement!');
+});
+
+js addEventListener('contact-form submit', function(e) {
+    e.preventDefault();
+    alert('Message envoyé!');
+});
+
+js addEventListener('window scroll', function() {
+    const header = document.getElementById('header');
+    header.style.boxShadow = window.scrollY > 50 ? '0 4px 20px rgba(0,0,0,0.15)' : '0 2px 10px rgba(0,0,0,0.1)';
+});
+
+preview`;
+            document.getElementById('import-script').value = exampleScript;
+            switchImportTab('script');
+        }
+        
+        function executeImport() {
+            const htmlTab = document.getElementById('import-html-panel');
+            const scriptTab = document.getElementById('import-script-panel');
+            
+            if (htmlTab.style.display !== 'none') {
+                // Import HTML
+                const content = document.getElementById('import-content').value.trim();
+                if (!content) {
+                    appendOutput('✗ Veuillez coller du code HTML', 'error');
+                    return;
+                }
+                
+                const result = framework.importFromHTML(content);
+                if (result.error) {
+                    appendOutput(`✗ ${result.error}`, 'error');
+                } else {
+                    hideImport();
+                    updateUI();
+                    refreshPreview();
+                    appendOutput('✓ Projet HTML importé avec succès!', 'success');
+                }
+            } else {
+                // Import Script
+                const script = document.getElementById('import-script').value.trim();
+                if (!script) {
+                    appendOutput('✗ Veuillez coller un script de commandes', 'error');
+                    return;
+                }
+                
+                // Execute script line by line
+                const lines = script.split('\n').filter(l => l.trim() && !l.trim().startsWith('#'));
+                let successCount = 0;
+                let errorCount = 0;
+                
+                for (const line of lines) {
+                    const trimmed = line.trim();
+                    if (trimmed === 'preview') {
+                        refreshPreview();
+                        continue;
+                    }
+                    if (trimmed === 'clear') {
+                        framework.clearProject();
+                        continue;
+                    }
+                    const result = consoleEngine.execute(trimmed);
+                    if (result.error) {
+                        errorCount++;
+                    } else {
+                        successCount++;
+                    }
+                }
+                
+                hideImport();
+                updateUI();
+                refreshPreview();
+                
+                // Count total elements
+                const countElements = (node) => {
+                    let count = 1;
+                    if (node.children) {
+                        for (const child of node.children) {
+                            count += countElements(child);
+                        }
+                    }
+                    return count;
+                };
+                const totalElements = countElements(framework.tree);
+                
+                appendOutput(`✓ Script exécuté: ${successCount} commandes, ${totalElements} éléments créés`, errorCount > 0 ? 'warning' : 'success');
+                
+                // Switch to split view to show tree
+                switchView('split');
+                
+                // Log tree structure to console for debugging
+                console.log('=== Arborescence créée ===');
+                console.log(framework.tree);
+                console.log('=========================');
+                
+                // Show tree in a formatted way
+                showTreePreview();
+            }
+        }
+        
+        function showTreePreview() {
+            const buildTreeString = (node, indent = '') => {
+                let str = indent + '├─ <' + node.tag + '>';
+                if (node.id && node.id !== 'root') str += ' #' + node.id;
+                if (node.attrs?.class) str += ' .' + node.attrs.class.split(' ').join('.');
+                if (node.text) str += ' "' + node.text.substring(0, 30) + (node.text.length > 30 ? '...' : '') + '"';
+                
+                if (node.children && node.children.length > 0) {
+                    for (let i = 0; i < node.children.length; i++) {
+                        const child = node.children[i];
+                        const isLast = i === node.children.length - 1;
+                        str += '\n' + buildTreeString(child, indent + (isLast ? '  ' : '│ '));
+                    }
+                }
+                return str;
+            };
+            
+            const treeString = buildTreeString(framework.tree);
+            console.log('=== Structure du DOM ===\n' + treeString);
+            
+            // Also display in console output for easy viewing
+            appendOutput('\n📁 Structure créée:', 'info');
+            const lines = treeString.split('\n');
+            lines.forEach(line => {
+                if (line.trim()) appendOutput(line, 'info');
+            });
+        }
+        
+        function importProject() {
+            executeImport();
+        }
+        
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey || e.metaKey) {
+                if (e.key === 'z') {
+                    e.preventDefault();
+                    if (e.shiftKey) {
+                        framework.redo();
+                    } else {
+                        framework.undo();
+                    }
+                    updateUI();
+                } else if (e.key === 's') {
+                    e.preventDefault();
+                    framework.saveProject('autosave');
+                    document.getElementById('status-message').textContent = 'Projet sauvegardé!';
+                } else if (e.key === 'p') {
+                    e.preventDefault();
+                    refreshPreview();
+                }
+            }
+        });
+    </script>
+</body>
+</html>
