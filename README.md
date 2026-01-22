@@ -140,4 +140,4 @@ Nécessite JavaScript activé et `localStorage` pour la sauvegarde.
 
 ## Licence
 
-MIT
+?
